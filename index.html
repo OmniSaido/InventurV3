@@ -1,0 +1,1267 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b5c7a">
+<meta name="generator" content="Inventur-Abgleich 3.0">
+<title>Inventur-Abgleich</title>
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Inventur">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="static/icon-64.png?v=5424f7272e">
+<link rel="apple-touch-icon" href="static/icon-apple-180.png?v=620904057e">
+<style>
+/* Layout: Kopf, Prüfumfang (Gebäude, Bereich, Kennzahlen), Reiter; Scannen links, Angaben rechts. */
+:root{
+  --bg:#edf0f2;--surface:#ffffff;--sunk:#f4f6f7;--ink:#15242d;--muted:#586a75;--line:#d2d9dd;
+  --accent:#0b5c7a;--accent-ink:#ffffff;
+  --ok:#1a7442;--ok-bg:#def2e5;--warn:#8a5700;--warn-bg:#fcebc4;--bad:#b0271f;--bad-bg:#fbe0dd;
+  --f-body:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --f-mono:ui-monospace,"Cascadia Mono","Segoe UI Mono",Consolas,"Liberation Mono",monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root{color-scheme:dark;--bg:#0f191f;--surface:#17242c;--sunk:#121e25;--ink:#e5ecef;--muted:#93a4ae;--line:#2a3a44;
+    --accent:#5fc1e0;--accent-ink:#06222d;--ok:#70d39a;--ok-bg:#143424;--warn:#efc062;--warn-bg:#3a2d0c;--bad:#ff9087;--bad-bg:#43191a}
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 var(--f-body)}
+.wrap{max-width:1200px;margin:0 auto;padding:16px 20px 48px;display:flex;flex-direction:column;gap:14px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+header .logo{flex:none}
+header .sp{flex:1}
+h1{font-size:22px;line-height:1.15;margin:0;font-weight:700;letter-spacing:-.01em}
+h2{font-size:16px;line-height:1.25;margin:0;font-weight:650;text-wrap:balance}
+.sub{color:var(--muted);font-size:13px}
+.hint{font-size:13.5px;color:var(--muted);max-width:68ch;margin:0}
+.opt{font-weight:400;color:var(--muted)}
+.mono,.num{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:3px 11px;font-size:12.5px;color:var(--muted);background:var(--surface)}
+.chip b{color:var(--ink);font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.dot.ok{background:var(--ok)}.dot.bad{background:var(--bad)}
+a{color:var(--accent)}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.stack{display:flex;flex-direction:column;gap:14px;min-width:0}
+.cols{display:grid;grid-template-columns:minmax(300px,400px) minmax(0,1fr);gap:14px;align-items:start}
+.cols>*,.stack>*{min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row.nw{flex-wrap:nowrap}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.feld{display:flex;flex-direction:column;min-width:0}
+
+/* Prüfumfang */
+.umfang{gap:12px}
+.umf{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.stat{display:flex;flex-direction:column;gap:2px;border-left:3px solid var(--line);padding-left:10px}
+.stat .n{font:650 26px/1 var(--f-mono);font-variant-numeric:tabular-nums}
+.stat .l{font-size:12.5px;color:var(--muted)}
+.stat .l .kurz{display:none}
+.stat.ok{border-color:var(--ok)}.stat.bad{border-color:var(--bad)}.stat.warn{border-color:var(--warn)}
+.bar{height:8px;border-radius:4px;background:var(--sunk);border:1px solid var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ok);width:0;transition:width .25s}
+@media (prefers-reduced-motion: reduce){.bar i{transition:none}}
+
+nav{display:flex;gap:4px;border-bottom:1px solid var(--line)}
+nav a{padding:9px 15px;text-decoration:none;color:var(--muted);font-weight:550;border:1px solid transparent;border-bottom:none;border-radius:9px 9px 0 0;margin-bottom:-1px;white-space:nowrap}
+nav a[aria-current="page"]{color:var(--ink);background:var(--surface);border-color:var(--line)}
+nav a:hover{color:var(--ink)}
+
+label{font-size:12.5px;color:var(--muted);font-weight:550;display:block;margin-bottom:4px}
+label.cb{display:inline-flex;gap:8px;align-items:center;font-weight:400;font-size:13.5px;color:var(--ink);margin:0}
+input[type=text],input[type=search],select,textarea{width:100%;font:inherit;color:var(--ink);background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:9px 11px}
+select{padding:8px 10px}
+textarea{min-height:70px;resize:vertical}
+#scan{font:600 24px/1.2 var(--f-mono);padding:14px;border-width:2px;border-color:var(--accent);background:var(--surface)}
+#selGeb{font-weight:600}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button{font:inherit;font-weight:550;color:var(--ink);background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:7px 13px;cursor:pointer}
+button:hover{border-color:var(--muted)}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button.danger{color:var(--bad);border-color:var(--bad);background:transparent}
+button.small{padding:4px 9px;font-size:13px}
+button[disabled]{opacity:.5;cursor:not-allowed}
+button.gross{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:14px 16px;font-size:16px;font-weight:650;border-radius:10px}
+.opts{display:flex;flex-wrap:wrap;gap:6px 18px}
+.opts label{display:inline-flex;gap:6px;align-items:center;margin:0;font-size:13px;font-weight:400}
+
+.fb{border-radius:10px;padding:12px 14px;border:1px solid var(--line);background:var(--sunk);display:flex;flex-direction:column;gap:3px}
+.fb .t{font-weight:650;font-size:16.5px}
+.fb .c{font:650 18px/1.2 var(--f-mono)}
+.fb .c,.fb .sub,.dl dd{overflow-wrap:anywhere}
+.fb.ok{background:var(--ok-bg);border-color:var(--ok)}.fb.ok .t{color:var(--ok)}
+.fb.warn{background:var(--warn-bg);border-color:var(--warn)}.fb.warn .t{color:var(--warn)}
+.fb.bad{background:var(--bad-bg);border-color:var(--bad)}.fb.bad .t{color:var(--bad)}
+
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:9px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;font-weight:600;color:var(--muted);background:var(--sunk);white-space:nowrap}
+tr:last-child td{border-bottom:none}
+td.r{text-align:right}
+.pill{display:inline-block;border-radius:5px;padding:1px 8px;font-size:12px;font-weight:600;white-space:nowrap}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}.pill.warn{background:var(--warn-bg);color:var(--warn)}
+.pill.bad{background:var(--bad-bg);color:var(--bad)}.pill.neu{background:var(--sunk);color:var(--muted);border:1px solid var(--line)}
+.empty{color:var(--muted);padding:12px;font-size:13.5px}
+.filters{display:flex;flex-wrap:wrap;gap:6px}
+.filters button[aria-pressed="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px}
+.note{border-left:3px solid var(--warn);background:var(--warn-bg);padding:8px 12px;border-radius:0 8px 8px 0;font-size:13.5px}
+.note.bad{border-color:var(--bad);background:var(--bad-bg)}
+.card{border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;background:var(--surface)}
+.cnr{font:650 19px/1.2 var(--f-mono);margin-right:8px}
+.dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:5px 14px;margin:0;font-size:13.5px}
+.dl dt{color:var(--muted)}.dl dd{margin:0}
+.miss{color:var(--bad);font-style:italic}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--surface);padding:10px 15px;border-radius:9px;font-size:13.5px;max-width:calc(100% - 32px);z-index:60}
+[hidden]{display:none!important}
+
+/* Druck der Ortslisten */
+#printArea{display:none}
+@media print{body.printing{background:#fff}body.printing .wrap,body.printing #toast,body.printing .cam{display:none!important}body.printing #printArea{display:block}}
+
+/* Kamera-Vollbild */
+body.cam-offen{overflow:hidden}
+.cam{position:fixed;inset:0;z-index:50;background:#000;color:#fff;display:flex;flex-direction:column;justify-content:space-between}
+.cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cam-ziel{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.cam-ziel span{width:min(86vw,560px);height:min(30vh,200px);border-radius:14px;box-shadow:0 0 0 100vmax rgba(0,0,0,.42);border:3px solid rgba(255,255,255,.9);transition:border-color .15s}
+.cam.blitz .cam-ziel span{border-color:#70d39a}
+.cam-oben,.cam-unten{position:relative;z-index:2;display:flex;gap:8px;padding:12px max(12px,env(safe-area-inset-right)) 12px max(12px,env(safe-area-inset-left))}
+.cam-oben{align-items:center;padding-top:max(12px,env(safe-area-inset-top));background:linear-gradient(rgba(0,0,0,.7),rgba(0,0,0,0))}
+.cam-oben label{margin:0;color:#fff;font-size:14px;font-weight:600}
+.cam-oben select{flex:1;min-width:0;background:rgba(255,255,255,.95);color:#15242d;border:none;border-radius:8px;font-weight:600}
+.cam-oben button{background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.4);flex:none}
+.cam-unten{flex-direction:column;padding-bottom:max(14px,env(safe-area-inset-bottom));background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.72) 30%)}
+.cam-unten>*{min-width:0;max-width:100%}
+.cam-unten .fb{background:rgba(23,36,44,.92);border-color:rgba(255,255,255,.25);color:#e5ecef}
+.cam-unten .fb .sub,.cam-unten .sub{color:#c3d0d7}
+.cam-unten .fb.ok{background:rgba(20,52,36,.94);border-color:#70d39a}.cam-unten .fb.ok .t{color:#70d39a}
+.cam-unten .fb.warn{background:rgba(58,45,12,.94);border-color:#efc062}.cam-unten .fb.warn .t{color:#efc062}
+.cam-unten .fb.bad{background:rgba(67,25,26,.94);border-color:#ff9087}.cam-unten .fb.bad .t{color:#ff9087}
+.cam-unten button{background:rgba(255,255,255,.95);color:#15242d;border:none}
+.cam-unten .note{background:rgba(58,45,12,.94);color:#fff}.cam-unten .note.bad{background:rgba(67,25,26,.94)}
+
+/* Touch-Geräte: größere Ziele, kein Zoomen bei Eingaben */
+@media (pointer:coarse){
+  button{min-height:42px;padding:8px 14px}
+  button.small{min-height:38px;padding:6px 12px;font-size:14px}
+  input[type=text],input[type=search],select,textarea{font-size:16px}
+  #scan{font-size:22px}
+}
+@media (max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+/* schmale Bildschirme */
+@media (max-width:720px){
+  .wrap{padding:10px max(12px,env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));gap:12px}
+  h1{font-size:19px}
+  header .chip{font-size:12px;padding:2px 8px}
+  .umf{grid-template-columns:minmax(0,1fr)}
+  .umfang{padding:12px;gap:10px}
+  .stats{gap:6px}
+  .stat{padding-left:7px}
+  .stat .n{font-size:20px}
+  .stat .l{font-size:11.5px;line-height:1.25}
+  .stat .l .lang{display:none}.stat .l .kurz{display:inline}
+  nav{position:sticky;top:0;z-index:20;background:var(--bg);overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:6px 12px 0}
+  nav::-webkit-scrollbar{display:none}
+  nav a{padding:9px 13px;font-size:14.5px}
+  .panel{padding:12px}
+  #scan{font-size:20px;padding:12px}
+  .dl{grid-template-columns:minmax(0,40%) minmax(0,1fr);gap:4px 10px}
+  .filters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+  .filters::-webkit-scrollbar{display:none}
+  .filters button{white-space:nowrap}
+  .rooms{grid-template-columns:minmax(0,1fr)}
+  /* Tabellen als Karten */
+  .tw.karten{border:none;border-radius:0;overflow:visible}
+  .karten table,.karten tbody,.karten tr,.karten td{display:block;width:100%}
+  .karten thead{display:none}
+  .karten tr{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:8px;background:var(--surface)}
+  .karten td{border:none;padding:4px 0;display:flow-root;text-align:right;overflow-wrap:anywhere}
+  .karten td::before{content:attr(data-label);float:left;margin-right:12px;color:var(--muted);font-size:12.5px;text-align:left;max-width:45%}
+  .karten td[data-label=""]{text-align:left}
+  .karten td[data-label=""]::before{display:none}
+  .karten td:empty{display:none}
+  .karten td .row{justify-content:flex-end;flex-wrap:wrap}
+  .karten td.empty{text-align:center}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <svg class="logo" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#0b5c7a"/><rect x="5" y="9" width="22" height="14" rx="2" fill="#fff"/><path fill="#15242d" d="M8 12h1.4v8H8zm2.4 0h.7v8h-.7zm1.7 0h2v8h-2zm3 0h.7v8h-.7zm1.7 0h1.4v8h-1.4zm2.4 0h.7v8h-.7zm1.7 0h2v8h-2z"/></svg>
+    <h1>Inventur-Abgleich</h1>
+    <span class="chip" id="hListe">Keine Liste geladen</span>
+    <span class="chip" id="hSpeicher"><span class="dot" id="hDot"></span><span id="hSpText">Daten werden geladen</span></span>
+    <span class="sp"></span>
+    <button id="btnInstall" class="small" hidden>App installieren</button>
+  </header>
+
+  <div id="notes"></div>
+
+  <section class="panel umfang" id="umfang" aria-label="Prüfumfang">
+    <div class="umf">
+      <div class="feld"><label for="selGeb">Gebäude</label><select id="selGeb"></select></div>
+      <div class="feld"><label for="selBer">Inventarbereich</label><select id="selBer"></select></div>
+    </div>
+    <div class="stats">
+      <div class="stat"><span class="n" id="sSoll">0</span><span class="l"><span class="lang">Positionen laut Liste</span><span class="kurz">Soll</span></span></div>
+      <div class="stat ok"><span class="n" id="sDa">0</span><span class="l">Vorhanden</span></div>
+      <div class="stat bad"><span class="n" id="sFehlt">0</span><span class="l"><span class="lang">Nicht gefunden</span><span class="kurz">Offen</span></span></div>
+      <div class="stat warn"><span class="n" id="sAbw">0</span><span class="l">Abweichungen</span></div>
+    </div>
+    <div class="bar" role="progressbar" aria-label="Anteil gefundener Positionen" aria-valuemin="0" aria-valuemax="100" id="bar"><i id="barI"></i></div>
+  </section>
+
+  <nav aria-label="Bereiche der App" id="nav">
+    <a href="#scannen" data-tab="scannen">Scannen</a>
+    <a href="#abgleich" data-tab="abgleich">Abgleich</a>
+    <a href="#orte" data-tab="orte">Orte</a>
+    <a href="#liste" data-tab="liste">Liste &amp; Daten</a>
+  </nav>
+
+  <section id="tab-scannen" class="cols" hidden>
+    <div class="panel">
+      <button id="btnCam" class="primary gross" type="button"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3 5h2v14H3zm4 0h1v14H7zm3 0h3v14h-3zm5 0h1v14h-1zm3 0h3v14h-3z"/></svg>Mit der Kamera scannen</button>
+      <form id="scanForm">
+        <label for="scan">Barcode scannen oder Anlagennummer eintippen</label>
+        <input type="text" id="scan" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="send" placeholder="Scanner bereit">
+      </form>
+      <div class="fb" id="fb" aria-live="polite"><span class="t">Bereit</span><span class="sub">Oben das Gebäude wählen, in das Scanfeld klicken und den ersten Aufkleber scannen.</span></div>
+      <div>
+        <label for="raum">Raum <span class="opt">(freiwillig)</span></label>
+        <input type="text" id="raum" list="raumListe" placeholder="leer lassen, wenn nicht gebraucht" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done">
+        <datalist id="raumListe"></datalist>
+      </div>
+      <div class="opts">
+        <label for="optTon"><input type="checkbox" id="optTon" checked> Ton bei jedem Scan</label>
+        <label for="optAuto"><input type="checkbox" id="optAuto"> Ohne Enter übernehmen</label>
+      </div>
+    </div>
+    <div class="stack">
+      <div class="panel"><h2>Angaben zur gewählten Nummer</h2><div id="detail"></div></div>
+      <div class="panel">
+        <div class="row" style="justify-content:space-between"><h2 id="ortTitel">Zuletzt erfasst</h2><span class="sub" id="ortHinweis"></span></div>
+        <div id="ortScans"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-abgleich" class="panel" hidden>
+    <div class="row" style="justify-content:space-between">
+      <h2 id="abTitel">Ergebnis</h2>
+      <div class="row"><button id="btnXlsx" class="primary">Excel-Datei speichern</button><button id="btnXlsxAlle">Excel: alle Gebäude</button></div>
+    </div>
+    <div class="row" id="bakRow" hidden>
+      <button id="btnBak" class="small">Automatische Excel-Sicherung einschalten</button>
+      <span class="sub" id="bakInfo"></span>
+    </div>
+    <div class="filters" id="filters"></div>
+    <input type="search" id="suche" placeholder="Nummer, Bezeichnung oder Bereich suchen" aria-label="Ergebnis durchsuchen">
+    <div id="abDetail"></div>
+    <div class="tw karten"><table>
+      <thead><tr><th>Status</th><th>Anlagennr.</th><th>Bereich</th><th>Anlagenart</th><th>Langbezeichnung</th><th>Gebäude laut MACH</th><th>Gefunden in</th><th>Vermerk</th><th></th></tr></thead>
+      <tbody id="abBody"></tbody>
+    </table></div>
+    <div id="abMehr"></div>
+  </section>
+
+  <section id="tab-orte" class="stack" hidden>
+    <div class="panel" id="plBox">
+      <h2>Ortslisten mit Barcode</h2>
+      <p class="hint">Je Gebäude (und Raum, falls erfasst) ein Blatt mit allen dort gefundenen Anlagen als Barcode. Im nächsten Jahr zuerst den Orts-Barcode oben auf dem Blatt scannen; er stellt Gebäude und Raum ein. Danach die geprüften Zeilen scannen.</p>
+      <div class="row"><button id="btnPlDruck" class="primary">Listen für dieses Gebäude drucken</button><button id="btnPlDatei">Als Datei speichern</button></div>
+    </div>
+    <div class="rooms" id="orte"></div>
+  </section>
+
+  <section id="tab-liste" class="cols" hidden>
+    <div class="stack">
+      <div class="panel">
+        <h2>Geladene Inventarlisten</h2>
+        <div id="listen"></div>
+      </div>
+      <div class="panel">
+        <h2>MACH-Liste laden</h2>
+        <p class="hint">Excel-Liste aus MACH wählen. Mehrere Listen (je Inventarbereich) können nacheinander oder zusammen geladen werden und ergeben eine Gesamtliste. Eine neue Liste eines Bereichs ersetzt dessen bisherige Positionen; Scans und Vermerke bleiben erhalten.</p>
+        <div><label for="datei">Excel-Dateien</label><input type="file" id="datei" accept=".xlsx,.xls" multiple></div>
+        <div id="impListe"></div>
+      </div>
+    </div>
+    <div class="stack">
+      <div class="panel">
+        <h2>Daten sichern</h2>
+        <p class="hint">Alle Daten liegen nur auf diesem Gerät. Die Datensicherung enthält Listen, Scans und Vermerke und lässt sich auf einem anderen Gerät laden, am Handy wie am PC.</p>
+        <div class="row"><button id="btnSich">Datensicherung speichern</button></div>
+        <div><label for="sichDatei">Datensicherung laden (ersetzt den Stand auf diesem Gerät)</label><input type="file" id="sichDatei" accept=".json"></div>
+      </div>
+      <div class="panel">
+        <h2>Neue Inventur beginnen</h2>
+        <p class="hint">Löscht alle Scans und Vermerke. Die geladenen Listen bleiben. Vorher das Ergebnis als Excel speichern.</p>
+        <div><button id="btnReset" class="danger">Alle Scans und Vermerke löschen</button></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div id="cam" class="cam" hidden role="dialog" aria-modal="true" aria-label="Scannen mit der Kamera">
+  <video id="camVideo" playsinline muted autoplay></video>
+  <div class="cam-ziel" aria-hidden="true"><span></span></div>
+  <div class="cam-oben">
+    <label for="camGeb">Gebäude</label>
+    <select id="camGeb"></select>
+    <button id="camLicht" type="button" hidden>Licht</button>
+    <button id="camZu" type="button">Fertig</button>
+  </div>
+  <div class="cam-unten">
+    <div id="camMsg"></div>
+    <div id="camErg" class="fb" aria-live="polite"><span class="t">Barcode in den Rahmen halten</span><span class="sub">Oben das Gebäude wählen oder den Orts-Barcode einer Ortsliste scannen.</span></div>
+    <div class="row" style="justify-content:space-between"><span class="sub" id="camZahl"></span><button id="camDetails" type="button" hidden>Details anzeigen</button></div>
+  </div>
+</div>
+<div id="toast" role="status" hidden></div>
+<div id="printArea"></div>
+
+<script src="static/xlsx.full.min.js?v=c9506197ca"></script>
+<script src="static/jsbarcode.min.js?v=52e032534c"></script>
+<script>
+/* MACH-Inventarliste (Excel) einlesen.
+   Aufbau: 7 Spalten, zwei Zeilen je Anlage.
+   Zeile 1: "Nr, Anlagenart" | Partner | Campus | Gebäude | Hersteller | Seriennummer | Standort
+   Zeile 2: Kontierungstyp | Langbezeichnung | – | – | Anschaffungsdatum | Baujahr | AHK
+   Der Inventarbereich steht am Ende in "Ausprägung: V431". Enthält eine Liste Abschnitte
+   ("Anlagen im Inventarbereich V427"), gilt der Bereich des jeweiligen Abschnitts. */
+function parseMachRows(rows){
+  var START=/^\s*(\d{5,8}(?:\/\d{2})?),\s*([\s\S]*)$/;
+  var txt=function(v){return v==null?'':String(v).replace(/\s+/g,' ').trim()};
+  var p2=function(n){return String(n).padStart(2,'0')};
+  var datum=function(v){
+    if(v instanceof Date)return p2(v.getDate())+'.'+p2(v.getMonth()+1)+'.'+v.getFullYear();
+    if(typeof v==='number'&&v>1000&&v<80000){var d=new Date(Date.UTC(1899,11,30)+Math.round(v)*86400000);return p2(d.getUTCDate())+'.'+p2(d.getUTCMonth()+1)+'.'+d.getUTCFullYear()}
+    var m=/(\d{1,2})\.(\d{1,2})\.(\d{4})/.exec(txt(v));return m?p2(m[1])+'.'+p2(m[2])+'.'+m[3]:txt(v);
+  };
+  var geld=function(v){
+    if(typeof v==='number')return v.toFixed(2).replace('.',',').replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+    return txt(v).replace(/^€\s*/,'');
+  };
+  var BER=/^[A-Z0-9][A-Z0-9_-]{1,11}$/;
+  var items=[],ausp='',abschnitt='',mitAbschnitt=false,seen={},doppelt=0;
+  for(var i=0;i<rows.length;i++){
+    var r=rows[i]||[];
+    for(var c=0;c<r.length;c++){
+      var zelle=String(r[c]==null?'':r[c]);
+      var a=/Ausprägung:\s*([^\n\r]+)/.exec(zelle);if(a)ausp=a[1].trim();
+      var b=/Inventarbereich\s+([A-Z0-9][A-Z0-9_-]{1,11})\b/.exec(zelle);if(b){abschnitt=b[1];mitAbschnitt=true}
+    }
+    var m=START.exec(String(r[0]==null?'':r[0]));
+    if(!m)continue;
+    if(seen[m[1]]){doppelt++;continue}
+    seen[m[1]]=1;
+    var n=rows[i+1]||[],zwei=!START.test(String(n[0]==null?'':n[0]))&&!/^Eingabeparameter/.test(txt(n[0]));
+    if(!zwei)n=[];
+    items.push({nr:m[1],art:txt(m[2]),kont:txt(n[0]),partner:txt(r[1]),bez:txt(n[1]),campus:txt(r[2]),geb:txt(r[3]),herst:txt(r[4]),
+      datum:n[4]===''||n[4]==null?'':datum(n[4]),serien:txt(r[5]),baujahr:txt(n[5]),standort:txt(r[6]),ahk:n[6]===''||n[6]==null?'':geld(n[6]),bereich:abschnitt});
+  }
+  /* ohne Abschnitte: Bereich aus "Ausprägung", wenn dort genau ein Bereich steht */
+  var dateiBereich=BER.test(ausp)?ausp:'';
+  items.forEach(function(it){if(!it.bereich)it.bereich=dateiBereich});
+  return{items:items,bereich:dateiBereich,auspraegung:ausp,mitAbschnitt:mitAbschnitt,doppelt:doppelt};
+}
+/* Plausibilität: verschobene Spalten (z. B. aus PDF umgewandelte Dateien) erkennen */
+function machSchief(items){
+  return items.filter(function(it){return !/^[\d.]+,\d{2}$/.test(it.ahk||'')||(it.datum&&!/^\d{2}\.\d{2}\.\d{4}$/.test(it.datum))||(it.baujahr&&!/^\d{4}$/.test(it.baujahr))}).length;
+}
+
+/* Speicher auf dem Gerät (IndexedDB). Fasst auch Gesamtlisten mit mehreren tausend Positionen.
+   Gibt es keine IndexedDB, arbeitet die App nur im Arbeitsspeicher und warnt. */
+var DB={db:null,ok:false};
+DB.oeffnen=function(){
+  return new Promise(function(ok){
+    try{
+      if(!window.indexedDB){ok(false);return}
+      var r=indexedDB.open('inventur-abgleich-v3',1);
+      r.onupgradeneeded=function(){
+        var d=r.result;
+        d.createObjectStore('items',{keyPath:'nr'});
+        d.createObjectStore('scans',{keyPath:'key'});
+        d.createObjectStore('notes',{keyPath:'key'});
+        d.createObjectStore('meta');
+      };
+      r.onsuccess=function(){DB.db=r.result;DB.ok=true;ok(true)};
+      r.onerror=function(){ok(false)};
+      r.onblocked=function(){ok(false)};
+    }catch(e){ok(false)}
+  });
+};
+DB.tx=function(stores,mode,fn){
+  if(!DB.ok)return Promise.resolve();
+  return new Promise(function(ok,no){
+    var t=DB.db.transaction(stores,mode),res;
+    res=fn(t);
+    t.oncomplete=function(){ok(typeof IDBRequest!=='undefined'&&res instanceof IDBRequest?res.result:res)};
+    t.onerror=function(){no(t.error||new Error('Speichern fehlgeschlagen'))};
+    t.onabort=function(){no(t.error||new Error('Speichern abgebrochen'))};
+  });
+};
+DB.alle=function(store){return DB.tx([store],'readonly',function(t){return t.objectStore(store).getAll()})};
+DB.meta=function(k){return DB.tx(['meta'],'readonly',function(t){return t.objectStore('meta').get(k)})};
+DB.setMeta=function(k,v){return DB.tx(['meta'],'readwrite',function(t){t.objectStore('meta').put(v,k)})};
+DB.put=function(store,obj){return DB.tx([store],'readwrite',function(t){t.objectStore(store).put(obj)})};
+DB.del=function(store,key){return DB.tx([store],'readwrite',function(t){t.objectStore(store).delete(key)})};
+DB.leeren=function(store){return DB.tx([store],'readwrite',function(t){t.objectStore(store).clear()})};
+/* Positionen eines oder mehrerer Bereiche ersetzen, in einem Schritt */
+DB.itemsErsetzen=function(loeschen,neu,listen){
+  return DB.tx(['items','meta'],'readwrite',function(t){
+    var s=t.objectStore('items');
+    loeschen.forEach(function(nr){s.delete(nr)});
+    neu.forEach(function(it){s.put(it)});
+    t.objectStore('meta').put(listen,'listen');
+  });
+};
+DB.allesErsetzen=function(d){
+  return DB.tx(['items','scans','notes','meta'],'readwrite',function(t){
+    ['items','scans','notes'].forEach(function(n){var s=t.objectStore(n);s.clear();(d[n]||[]).forEach(function(o){s.put(o)})});
+    t.objectStore('meta').put(d.listen||{},'listen');
+  });
+};
+
+</script>
+<script>
+(function(){
+"use strict";
+var $=function(s){return document.querySelector(s)};
+var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+var LS={get:function(k,d){try{var v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set:function(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+var TOUCH=!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
+var ALLE='*',OHNE='(ohne Gebäudeangabe)';
+
+var FIELDS=[['art','Anlagenart'],['bez','Langbezeichnung'],['kont','Kontierungstyp'],['herst','Hersteller'],['serien','Seriennummer'],['datum','Anschaffungsdatum'],['baujahr','Baujahr'],['ahk','AHK (€)'],['partner','Partner'],['standort','Standort laut MACH']];
+var FLABEL={};FIELDS.forEach(function(f){FLABEL[f[0]]=f[1]});
+
+/* ---------- Zustand ---------- */
+var D={items:new Map(),scans:new Map(),notes:new Map(),listen:{}};   /* Daten (gespeichert) */
+var S={geb:LS.get('v3.geb',''),ber:LS.get('v3.ber',''),raum:LS.get('v3.raum',''),tab:'scannen',filter:'alle',q:'',limit:300,
+  sel:null,form:null,redraw:false,last:null,ton:LS.get('v3.ton',true),auto:LS.get('v3.auto',false),imp:[],impLeeren:false,arm:'',bereit:false,neu:false};
+var byNorm=new Map(),byDigits=new Map();
+
+/* ---------- Hilfen ---------- */
+function gebKey(it){var c=(it.campus||'').trim(),g=(it.geb||'').trim();return c||g?(c&&g?c+' · '+g:(c||g)):OHNE}
+function norm(s){return String(s).trim().toUpperCase().replace(/\s+/g,'')}
+function digits(s){return String(s).replace(/\D/g,'').replace(/^0+/,'')}
+function scanKey(s){return 'n'+norm(s).replace(/[^A-Za-z0-9_\-~:@+]/g,'_').slice(0,150)}
+/* für Barcodes: nur ASCII */
+function ascii(s){return String(s).replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/Ä/g,'Ae').replace(/Ö/g,'Oe').replace(/Ü/g,'Ue').replace(/ß/g,'ss').replace(/·/g,'|').replace(/[^\x20-\x7e]/g,'?')}
+function zeit(ts){return ts?new Date(ts).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):''}
+function heute(){return new Date().toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'})}
+function stempel(){var d=new Date(),p=function(n){return String(n).padStart(2,'0')};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())}
+function dateiname(s){return String(s).replace(/[^A-Za-z0-9_-]+/g,'_').replace(/^_+|_+$/g,'').slice(0,60)||'Liste'}
+function pill(k,t){return '<span class="pill '+k+'">'+esc(t)+'</span>'}
+var toastT=null;
+function toast(t){var e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(function(){e.hidden=true},4000)}
+function name(it){return it?(it.art+(it.bez&&it.bez!==it.art?' · '+it.bez:'')):''}
+
+function index(){
+  byNorm=new Map();byDigits=new Map();
+  D.items.forEach(function(it){
+    byNorm.set(norm(it.nr),it);
+    var d=digits(it.nr);if(d)byDigits.set(d,byDigits.has(d)?null:it);
+  });
+}
+/* Aufkleber tragen z. B. 3036554/2026, die Liste 3036554 oder 003803/08 */
+function lookup(code){
+  var it=byNorm.get(norm(code));if(it)return it;
+  var d=digits(code);
+  if(d.length>=4){it=byDigits.get(d);if(it)return it}
+  var g=String(code).match(/\d+/g);
+  if(g&&g.length>=2){
+    it=byDigits.get(digits(g[0]+g[1].slice(-2)));if(it)return it;
+    if(g[0].length>=5){it=byDigits.get(digits(g[0]));if(it)return it}
+  }
+  return null;
+}
+/* Feststelltaste oder falsche Scanner-Tastatursprache: Ziffern kommen als !"§$%&/()= an */
+var SHIFT={'!':'1','"':'2','§':'3','$':'4','%':'5','&':'6','/':'7','(':'8',')':'9','=':'0'};
+function unshift(code){
+  if(/\d/.test(code)||!/^[!"§$%&\/()=]{5,}$/.test(code))return code;
+  var t=code.split('').map(function(c){return SHIFT[c]}).join(''),m=/^(\d{5,8})7((?:19|20)\d{2})$/.exec(t);
+  return m?m[1]+'/'+m[2]:t;
+}
+
+/* ---------- Speichern ---------- */
+var fehlerGemeldet=false;
+function speichere(p){
+  return p.then(function(){planBak()},function(e){
+    if(!fehlerGemeldet){fehlerGemeldet=true;S.err='Speichern auf dem Gerät ist fehlgeschlagen ('+(e&&e.message||'unbekannt')+'). Bitte die Datensicherung speichern.';render()}
+  });
+}
+function scanSetzen(sc){D.scans.set(sc.key,sc);return speichere(DB.put('scans',sc))}
+function scanLoeschen(key){D.scans.delete(key);return speichere(DB.del('scans',key))}
+function noteSetzen(key,n){
+  var leer=!n||(!n.bemerkung&&!n.umInv&&!(n.felder&&Object.keys(n.felder).length));
+  if(leer){D.notes.delete(key);return speichere(DB.del('notes',key))}
+  n.key=key;D.notes.set(key,n);return speichere(DB.put('notes',n));
+}
+
+/* ---------- Gebäude und Bereiche ---------- */
+function gebaeude(){
+  var m=new Map();
+  D.items.forEach(function(it){var k=gebKey(it);m.set(k,(m.get(k)||0)+1)});
+  D.scans.forEach(function(s){if(s.geb&&!m.has(s.geb))m.set(s.geb,0)});
+  return Array.from(m.keys()).sort(function(a,b){return a===OHNE?1:b===OHNE?-1:a.localeCompare(b,'de')}).map(function(k){return{k:k,n:m.get(k)}});
+}
+function bereiche(){
+  var m=new Map();
+  D.items.forEach(function(it){var b=it.bereich||'';m.set(b,(m.get(b)||0)+1)});
+  return Array.from(m.keys()).sort().map(function(k){return{k:k,n:m.get(k)}});
+}
+function setGeb(g){
+  S.geb=g;LS.set('v3.geb',g);S.limit=300;
+  var a=$('#selGeb'),b=$('#camGeb');if(a.value!==g)a.value=g;if(b.value!==g)b.value=g;
+  render();
+}
+function setRaum(v){S.raum=String(v).trim().toUpperCase();LS.set('v3.raum',S.raum);if($('#raum').value.trim().toUpperCase()!==S.raum)$('#raum').value=S.raum;render()}
+
+/* ---------- Auswertung ---------- */
+function compute(){
+  var C={scanNr:new Map(),soll:[],extra:[],da:0,fehlt:0,woanders:0,gebAlle:S.geb===ALLE||!S.geb};
+  D.scans.forEach(function(s){if(s.nr&&D.items.has(s.nr))C.scanNr.set(s.nr,s)});
+  D.items.forEach(function(it){
+    if(S.ber&&it.bereich!==S.ber)return;
+    if(!C.gebAlle&&gebKey(it)!==S.geb)return;
+    C.soll.push(it);
+    var s=C.scanNr.get(it.nr);
+    if(!s)C.fehlt++;else if(s.geb===gebKey(it))C.da++;else C.woanders++;
+  });
+  /* hier gescannt, aber nicht im Soll: anderes Gebäude laut MACH, anderer Bereich oder nicht in der Liste */
+  D.scans.forEach(function(s){
+    if(!C.gebAlle&&s.geb!==S.geb)return;
+    var it=s.nr?D.items.get(s.nr):null;
+    if(!it){C.extra.push({s:s,it:null,f:'unbekannt'});return}
+    var inSoll=(!S.ber||it.bereich===S.ber)&&(C.gebAlle||gebKey(it)===S.geb);
+    if(inSoll)return;
+    C.extra.push({s:s,it:it,f:(!C.gebAlle&&gebKey(it)!==S.geb)?'gebaeude':'bereich'});
+  });
+  C.soll.sort(function(a,b){return a.nr<b.nr?-1:1});
+  C.abw=C.woanders+C.extra.length;
+  return C;
+}
+function statusItem(it,C){
+  var s=C.scanNr.get(it.nr);
+  if(!s)return{k:'bad',t:'Nicht gefunden',f:'fehlt',s:null};
+  if(s.geb!==gebKey(it))return{k:'warn',t:'Gefunden in anderem Gebäude',f:'gebaeude',s:s};
+  return{k:'ok',t:'Vorhanden',f:'vorhanden',s:s};
+}
+function statusExtra(x){
+  if(x.f==='unbekannt')return{k:'bad',t:'Nicht in der Liste'};
+  if(x.f==='gebaeude')return{k:'warn',t:'Laut MACH in anderem Gebäude'};
+  return{k:'warn',t:'Anderer Inventarbereich'};
+}
+function vermerkText(key){
+  var n=D.notes.get(key);if(!n)return '';
+  var t=[];
+  if(n.umInv)t.push('Uminventarisierung nach '+n.umInv.nach+(n.umInv.bem?' ('+n.umInv.bem+')':''));
+  if(n.felder&&Object.keys(n.felder).length)t.push('Ergänzt: '+Object.keys(n.felder).map(function(k){return FLABEL[k]||k}).join(', '));
+  if(n.bemerkung)t.push(n.bemerkung);
+  return t.join(' · ');
+}
+
+/* ---------- Scannen ---------- */
+var ac=null;
+function beep(kind){
+  if(!S.ton)return;
+  try{
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    var o=ac.createOscillator(),g=ac.createGain();
+    o.type=kind==='ok'?'sine':'square';o.frequency.value=kind==='ok'?880:kind==='warn'?520:220;
+    g.gain.value=.07;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+(kind==='ok'?.09:.3));
+  }catch(e){}
+}
+function addScan(raw,manuell,kamera){
+  var code=unshift(String(raw).trim());
+  if(!code)return false;
+  /* Orts-Barcode einer gedruckten Ortsliste: "ORT <Gebäude>" oder "ORT <Gebäude> // <Raum>" */
+  var om=/^ORT\s+(.+)$/i.exec(code);
+  if(om&&!manuell){
+    var teile=om[1].split(' // '),ziel=ascii(teile[0]).toUpperCase(),gef=null;
+    gebaeude().forEach(function(g){if(ascii(g.k).toUpperCase()===ziel)gef=g.k});
+    if(!gef){S.last={k:'bad',t:'Gebäude nicht in der Liste',c:teile[0],d:'Dieses Gebäude kommt in den geladenen Listen nicht vor.'};beep('bad');render();return false}
+    S.sel=null;S.form=null;setRaum(teile[1]||'');setGeb(gef);
+    S.last={k:'ok',t:'Ort gewechselt',c:gef+(S.raum?' · Raum '+S.raum:''),d:'Alle folgenden Scans werden diesem Ort zugeordnet.'};beep('ok');render();return true;
+  }
+  var rm=/^RAUM\s+(\S.*)$/i.exec(code);
+  if(rm&&!manuell){setRaum(rm[1]);S.last={k:'ok',t:'Raum gewechselt',c:S.raum,d:'Gebäude bleibt '+S.geb+'.'};beep('ok');render();return true}
+  if(!S.geb||S.geb===ALLE){
+    S.last={k:'bad',t:'Kein Gebäude gewählt',c:code,d:'Bitte oben das Gebäude wählen, in dem Sie scannen. Der Scan wurde nicht übernommen.'};
+    beep('bad');render();if(!kamera&&!manuell&&!TOUCH)$('#selGeb').focus();return false;
+  }
+  var it=lookup(code),key=scanKey(it?it.nr:code),prev=D.scans.get(key);
+  S.sel={key:key,nr:it?it.nr:code};S.form=null;S.redraw=true;
+  if(prev&&prev.geb===S.geb&&(prev.raum||'')===(S.raum||'')){
+    S.last={k:'warn',t:'Schon erfasst',c:it?it.nr:code,d:name(it)||'Diese Nummer steht nicht in der Liste.'};beep('warn');render();return true;
+  }
+  scanSetzen({key:key,code:it?it.nr:code,nr:it?it.nr:null,geb:S.geb,raum:S.raum||'',ts:Date.now(),manuell:!!manuell});S.neu=true;
+  var nm=name(it);
+  if(!it)S.last={k:'bad',t:'Nicht in der Liste',c:code,d:'Für '+S.geb+' notiert. Über „Details“ lässt sich ein Vermerk anlegen.'};
+  else if(prev&&prev.geb!==S.geb)S.last={k:'warn',t:'Umgebucht von '+prev.geb,c:it.nr,d:nm+' · jetzt '+S.geb};
+  else if(gebKey(it)!==S.geb)S.last={k:'warn',t:'Laut MACH in '+gebKey(it),c:it.nr,d:nm+' · Inventarbereich '+(it.bereich||'?')};
+  else if(S.ber&&it.bereich!==S.ber)S.last={k:'warn',t:'Gehört zu Inventarbereich '+(it.bereich||'?'),c:it.nr,d:nm+'. Uminventarisierung über „Details“ vormerken.'};
+  else S.last={k:'ok',t:'Vorhanden',c:it.nr,d:nm+' · Inventarbereich '+(it.bereich||'?')};
+  beep(S.last.k);render();
+  if(manuell)toast(it.nr+' als vorhanden in '+S.geb+' markiert.');
+  return true;
+}
+var autoT=null;
+function scanAbsenden(){var f=$('#scan'),v=f.value;f.value='';clearTimeout(autoT);addScan(v,false);f.focus()}
+
+/* ---------- Anzeige ---------- */
+function labels(){
+  Array.prototype.forEach.call(document.querySelectorAll('.karten table'),function(t){
+    var hs=Array.prototype.map.call(t.querySelectorAll('thead th'),function(th){return th.textContent.trim()});
+    Array.prototype.forEach.call(t.querySelectorAll('tbody tr'),function(tr){
+      Array.prototype.forEach.call(tr.children,function(td,i){if(!td.hasAttribute('data-label'))td.setAttribute('data-label',td.colSpan>1?'':(hs[i]||''))});
+    });
+  });
+}
+function render(){if(!S.bereit)return;render0();labels();if(typeof camAnzeige==='function')camAnzeige()}
+function optionen(sel,liste,wert){
+  var h=liste.map(function(o){return '<option value="'+esc(o.v)+'"'+(o.v===wert?' selected':'')+'>'+esc(o.t)+'</option>'}).join('');
+  if(sel.dataset.o!==h){sel.innerHTML=h;sel.dataset.o=h}
+  sel.value=wert;
+}
+function render0(){
+  var G=gebaeude(),B=bereiche(),n=D.items.size;
+  /* Gebäude vorbelegen: bei nur einem Gebäude dieses, sonst bis zur Wahl keines */
+  if(!S.geb||(S.geb!==ALLE&&!G.some(function(g){return g.k===S.geb}))){S.geb=G.length===1?G[0].k:'';LS.set('v3.geb',S.geb)}
+  if(S.ber&&!B.some(function(b){return b.k===S.ber})){S.ber='';LS.set('v3.ber','')}
+  var C=compute();
+  /* Kopf */
+  var lb=Object.keys(D.listen).sort();
+  $('#hListe').innerHTML=n?('<b>'+n.toLocaleString('de-DE')+'</b> Positionen · '+(lb.length===1?'Bereich '+esc(lb[0]||'?'):lb.length+' Bereiche')+' · '+G.length+' Gebäude'):'Keine Liste geladen';
+  $('#hDot').className='dot '+(DB.ok?'ok':'bad');
+  $('#hSpText').textContent=DB.ok?'Auf diesem Gerät gespeichert':'Nicht gespeichert';
+  /* Auswahl */
+  var gopt=G.map(function(g){return{v:g.k,t:g.k+(g.n?' ('+g.n+')':'')}});
+  if(G.length>1||!G.length)gopt.unshift({v:ALLE,t:'Alle Gebäude (nur Auswertung)'});
+  if(!S.geb)gopt.unshift({v:'',t:'– Gebäude wählen –'});
+  optionen($('#selGeb'),gopt,S.geb);
+  optionen($('#camGeb'),gopt.filter(function(o){return o.v!==ALLE}).concat(S.geb===ALLE||!S.geb?[{v:S.geb,t:'– Gebäude wählen –'}]:[]),S.geb);
+  optionen($('#selBer'),[{v:'',t:'Alle Bereiche'}].concat(B.map(function(b){return{v:b.k,t:(b.k||'ohne Bereich')+' ('+b.n+')'}})),S.ber);
+  /* Hinweise */
+  var h='';
+  if(S.err)h+='<div class="note bad">'+esc(S.err)+'</div>';
+  if(!DB.ok)h+='<div class="note bad">Dieser Browser erlaubt hier keinen dauerhaften Speicher. Alles geht beim Schließen verloren. Bitte die App über ihre Internetadresse öffnen oder einen anderen Browser verwenden.</div>';
+  if(!n)h+='<div class="note">Noch keine Inventarliste geladen. Im Reiter <a href="#liste">Liste &amp; Daten</a> die Excel-Liste aus MACH laden.</div>';
+  else if(S.tab==='scannen'&&(!S.geb||S.geb===ALLE))h+='<div class="note">Bitte oben das Gebäude wählen, in dem Sie scannen.</div>';
+  $('#notes').innerHTML=h;
+  /* Kennzahlen */
+  $('#sSoll').textContent=C.soll.length.toLocaleString('de-DE');$('#sDa').textContent=C.da.toLocaleString('de-DE');
+  $('#sFehlt').textContent=C.fehlt.toLocaleString('de-DE');$('#sAbw').textContent=C.abw.toLocaleString('de-DE');
+  var pct=C.soll.length?Math.round(C.da/C.soll.length*100):0;$('#barI').style.width=pct+'%';$('#bar').setAttribute('aria-valuenow',pct);
+  /* Reiter */
+  ['scannen','abgleich','orte','liste'].forEach(function(t){$('#tab-'+t).hidden=S.tab!==t;var a=document.querySelector('#nav a[data-tab="'+t+'"]');if(S.tab===t)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  $('#umfang').hidden=S.tab==='liste';
+  /* Rückmeldung */
+  if(S.last){var fb=$('#fb');fb.className='fb '+S.last.k;fb.innerHTML='<span class="t">'+esc(S.last.t)+'</span><span class="c">'+esc(S.last.c)+'</span><span class="sub">'+esc(S.last.d)+'</span>'}
+  var kannScannen=!!n&&S.geb&&S.geb!==ALLE;
+  $('#scan').placeholder=kannScannen?'Scanner bereit':(n?'Zuerst Gebäude wählen':'Zuerst Liste laden');
+  /* Räume für Vorschläge */
+  var raeume=new Set();D.scans.forEach(function(s){if(s.raum&&s.geb===S.geb)raeume.add(s.raum)});
+  $('#raumListe').innerHTML=Array.from(raeume).sort().map(function(r){return '<option value="'+esc(r)+'">'}).join('');
+
+  renderScannen(C);renderKarte(C);renderAbgleich(C);renderOrte();renderListe();renderBak();
+}
+function renderScannen(C){
+  var ort=S.geb&&S.geb!==ALLE?S.geb+(S.raum?' · Raum '+S.raum:''):'';
+  $('#ortTitel').textContent=ort?'Zuletzt erfasst in '+ort:'Zuletzt erfasst';
+  var hier=[];D.scans.forEach(function(s){if(s.geb===S.geb&&(!S.raum||s.raum===S.raum))hier.push(s)});
+  hier.sort(function(a,b){return b.ts-a.ts});
+  $('#ortHinweis').textContent=ort?hier.length+' erfasst':'';
+  if(!ort){$('#ortScans').innerHTML='<div class="empty">Wählen Sie oben ein Gebäude.</div>';return}
+  if(!hier.length){$('#ortScans').innerHTML='<div class="empty">Hier ist noch nichts erfasst.</div>';return}
+  var h='<div class="tw karten"><table><thead><tr><th>Anlagennr.</th><th>Bezeichnung</th><th>Hinweis</th><th>Erfasst</th><th></th></tr></thead><tbody>';
+  hier.slice(0,50).forEach(function(s){
+    var it=s.nr?D.items.get(s.nr):null,hw=!it?pill('bad','Nicht in der Liste'):gebKey(it)!==s.geb?pill('warn','MACH: '+gebKey(it)):(S.ber&&it.bereich!==S.ber)?pill('warn','Bereich '+it.bereich):pill('ok','Bereich '+(it.bereich||'?'));
+    h+='<tr><td class="num">'+esc(s.nr||s.code)+'</td><td>'+(it?esc(it.art)+'<div class="sub">'+esc(it.bez)+'</div>':'<span class="sub">keine Angaben</span>')+'</td><td>'+hw+(s.raum?' '+pill('neu','Raum '+s.raum):'')+(D.notes.has(s.key)?' '+pill('neu','Vermerk'):'')+'</td><td class="num">'+esc(zeit(s.ts))+'</td>'+
+      '<td><div class="row nw"><button class="small" data-sel="'+esc(s.key)+'" data-nr="'+esc(s.nr||s.code)+'">Details</button><button class="small" data-del="'+esc(s.key)+'">Entfernen</button></div></td></tr>';
+  });
+  h+='</tbody></table></div>'+(hier.length>50?'<p class="sub">Die letzten 50 von '+hier.length+'. Alle stehen im Reiter Abgleich.</p>':'');
+  $('#ortScans').innerHTML=h;
+}
+function renderKarte(C){
+  var host=S.tab==='abgleich'?$('#abDetail'):S.tab==='scannen'?$('#detail'):null;
+  [$('#detail'),$('#abDetail')].forEach(function(el){if(el!==host)el.innerHTML=''});
+  if(!host)return;
+  if(S.form&&!S.redraw&&host.querySelector('form[data-cf]'))return;
+  S.redraw=false;
+  if(!S.sel){host.innerHTML=S.tab==='scannen'?'<div class="empty">Nach einem Scan stehen hier alle Angaben aus MACH zu dieser Nummer.</div>':'';return}
+  var key=S.sel.key,nr=S.sel.nr,it=D.items.get(nr)||null,sc=D.scans.get(key)||null,n=D.notes.get(key)||{},f=n.felder||{};
+  var h='<div class="card"><div class="row" style="justify-content:space-between;align-items:flex-start"><div><span class="cnr">'+esc(nr)+'</span>'+
+    (it?pill('ok','Bereich '+(it.bereich||'?')):pill('bad','Nicht in der Liste'))+
+    (sc?' '+pill(it&&gebKey(it)!==sc.geb?'warn':'neu','Gefunden in '+sc.geb+(sc.raum?' · '+sc.raum:'')):' '+pill('bad','Noch nicht gefunden'))+'</div>';
+  if(!S.form){
+    h+='<div class="row">'+(sc?'<button class="small" data-form="ort">Ort ändern</button>':'')+
+      (it?'<button class="small'+(S.ber&&it.bereich!==S.ber?' primary':'')+'" data-form="um">Uminventarisierung vormerken</button>':'')+
+      '<button class="small" data-form="notiz">'+(it?'Bemerkung / Angaben ergänzen':'Bemerkung')+'</button>'+
+      (!sc&&it&&S.geb&&S.geb!==ALLE?'<button class="small" data-mark="'+esc(it.nr)+'">Als vorhanden markieren</button>':'')+
+      (sc?'<button class="small" data-del="'+esc(key)+'">Scan entfernen</button>':'')+'</div>';
+  }
+  h+='</div>';
+  if(S.form&&S.form.typ==='ort'&&sc){
+    var gopt=gebaeude().map(function(g){return '<option'+(g.k===sc.geb?' selected':'')+'>'+esc(g.k)+'</option>'}).join('');
+    h+='<form data-cf="ort" class="row" style="align-items:flex-end"><div class="feld"><label for="cfGeb">Gebäude</label><select id="cfGeb">'+gopt+'</select></div><div class="feld"><label for="cfRaum">Raum (freiwillig)</label><input type="text" id="cfRaum" value="'+esc(sc.raum||'')+'" style="text-transform:uppercase" autocomplete="off"></div><button class="primary" type="submit">Speichern</button><button type="button" data-form="">Abbrechen</button></form>';
+  }
+  if(S.form&&S.form.typ==='um'&&it){
+    var vor=n.umInv?n.umInv.nach:(S.ber&&S.ber!==it.bereich?S.ber:'');
+    h+='<form data-cf="um" class="stack" style="gap:10px"><div class="row" style="align-items:flex-end"><div class="feld"><label for="cfNach">Neuer Inventarbereich (bisher '+esc(it.bereich||'?')+')</label><input type="text" id="cfNach" list="berListe" value="'+esc(vor)+'" placeholder="z. B. V431" style="text-transform:uppercase;max-width:160px" autocomplete="off"><datalist id="berListe">'+bereiche().map(function(b){return '<option value="'+esc(b.k)+'">'}).join('')+'</datalist></div></div>'+
+      '<div><label for="cfUmBem">Begründung (Pflicht)</label><textarea id="cfUmBem">'+esc(n.umInv?n.umInv.bem:'')+'</textarea></div>'+
+      '<div class="row"><button class="primary" type="submit">Vormerken</button>'+(n.umInv?'<button type="button" data-umweg="1">Vormerkung entfernen</button>':'')+'<button type="button" data-form="">Abbrechen</button></div>'+
+      '<p class="hint">Vorgemerkte Uminventarisierungen stehen in der Excel-Datei im Blatt „Änderungen für MACH“.</p></form>';
+  }
+  if(S.form&&S.form.typ==='notiz'){
+    var rows='';
+    if(it)FIELDS.forEach(function(F){var k=F[0];if(it[k]&&!/^(fehlt|unbekannt|\/|-)$/i.test(it[k]))return;rows+='<div class="feld"><label for="cf-'+k+'">'+esc(F[1])+'</label><input type="text" id="cf-'+k+'" name="'+k+'" value="'+esc(f[k]||'')+'" autocomplete="off"></div>'});
+    h+='<form data-cf="notiz" class="stack" style="gap:10px">'+(rows?'<div class="grid2">'+rows+'</div>':'')+
+      '<div><label for="cfBem">Bemerkung</label><textarea id="cfBem">'+esc(n.bemerkung||'')+'</textarea></div><div class="row"><button class="primary" type="submit">Speichern</button><button type="button" data-form="">Abbrechen</button></div></form>';
+  }
+  var dl='';
+  if(sc)dl+='<dt>Gefunden</dt><dd><b>'+esc(sc.geb)+'</b>'+(sc.raum?' · Raum '+esc(sc.raum):'')+' <span class="sub">· '+esc(zeit(sc.ts))+(sc.manuell?' · von Hand':'')+'</span></dd>';
+  if(it){
+    dl+='<dt>Inventarbereich</dt><dd>'+esc(it.bereich||'–')+(n.umInv?' '+pill('warn','→ '+n.umInv.nach+' vorgemerkt'):'')+'</dd>';
+    dl+='<dt>Gebäude laut MACH</dt><dd>'+esc(gebKey(it))+'</dd>';
+    FIELDS.forEach(function(F){var v=it[F[0]],e=f[F[0]];dl+='<dt>'+esc(F[1])+'</dt><dd>'+(e?esc(e)+' '+pill('warn','ergänzt'):v?esc(v):'<span class="miss">fehlt in MACH</span>')+'</dd>'});
+  }
+  if(n.bemerkung)dl+='<dt>Bemerkung</dt><dd>'+esc(n.bemerkung)+'</dd>';
+  host.innerHTML=h+'<dl class="dl">'+dl+'</dl>';
+}
+var FILTER=[['alle','Alle'],['vorhanden','Vorhanden'],['fehlt','Nicht gefunden'],['gebaeude','Anderes Gebäude'],['bereich','Anderer Bereich'],['unbekannt','Nicht in der Liste'],['vermerk','Mit Vermerk']];
+function zeilen(C){
+  var z=[];
+  C.soll.forEach(function(it){var st=statusItem(it,C);z.push({it:it,s:st.s,key:scanKey(it.nr),nr:it.nr,st:st,f:st.f})});
+  C.extra.forEach(function(x){var st=statusExtra(x);z.push({it:x.it,s:x.s,key:x.s.key,nr:x.s.nr||x.s.code,st:st,f:x.f})});
+  return z;
+}
+function renderAbgleich(C){
+  if(S.tab!=='abgleich')return;
+  var ort=C.gebAlle?'alle Gebäude':S.geb;
+  $('#abTitel').textContent='Ergebnis: '+ort+(S.ber?' · Bereich '+S.ber:'');
+  var Z=zeilen(C),cnt={alle:Z.length,vermerk:0};
+  Z.forEach(function(z){cnt[z.f]=(cnt[z.f]||0)+1;if(D.notes.has(z.key))cnt.vermerk++});
+  $('#filters').innerHTML=FILTER.map(function(f){return '<button class="small" data-filter="'+f[0]+'" aria-pressed="'+(S.filter===f[0])+'">'+f[1]+' <span class="mono">'+(cnt[f[0]]||0)+'</span></button>'}).join('');
+  var q=S.q.trim().toLowerCase();
+  var sicht=Z.filter(function(z){
+    if(S.filter==='vermerk'?!D.notes.has(z.key):(S.filter!=='alle'&&z.f!==S.filter))return false;
+    if(q){var t=(z.nr+' '+(z.it?[z.it.bereich,z.it.art,z.it.bez,z.it.standort,z.it.herst,z.it.serien].join(' '):'')+' '+vermerkText(z.key)).toLowerCase();if(t.indexOf(q)<0)return false}
+    return true;
+  });
+  var h='';
+  sicht.slice(0,S.limit).forEach(function(z){
+    var it=z.it,s=z.s;
+    h+='<tr><td>'+pill(z.st.k,z.st.t)+'</td><td class="num">'+esc(z.nr)+'</td><td class="num">'+esc(it?it.bereich:'')+'</td><td>'+esc(it?it.art:'')+'</td><td>'+esc(it?it.bez:'')+'</td><td>'+esc(it?gebKey(it):'')+'</td><td>'+esc(s?s.geb+(s.raum?' · '+s.raum:''):'')+(s&&s.manuell?' '+pill('neu','von Hand'):'')+'</td><td class="sub">'+esc(vermerkText(z.key))+'</td>'+
+      '<td><div class="row nw"><button class="small" data-sel="'+esc(z.key)+'" data-nr="'+esc(z.nr)+'">Details</button>'+(!s&&!C.gebAlle?'<button class="small" data-mark="'+esc(z.nr)+'">Vorhanden</button>':'')+'</div></td></tr>';
+  });
+  $('#abBody').innerHTML=h||'<tr><td colspan="9" class="empty">Keine Einträge für diese Auswahl.</td></tr>';
+  $('#abMehr').innerHTML=sicht.length>S.limit?'<div class="row"><span class="sub">'+S.limit+' von '+sicht.length.toLocaleString('de-DE')+' angezeigt.</span><button class="small" data-mehr="1">Weitere anzeigen</button></div>':'';
+}
+function orteGruppen(nurGeb){
+  var m=new Map();
+  D.scans.forEach(function(s){
+    if(nurGeb&&s.geb!==nurGeb)return;
+    var k=s.geb+(s.raum?' // '+s.raum:'');
+    if(!m.has(k))m.set(k,{geb:s.geb,raum:s.raum||'',list:[]});
+    m.get(k).list.push(s);
+  });
+  return Array.from(m.values()).sort(function(a,b){return a.geb===b.geb?(a.raum<b.raum?-1:1):a.geb.localeCompare(b.geb,'de')});
+}
+function renderOrte(){
+  if(S.tab!=='orte')return;
+  var gruppen=orteGruppen(S.geb===ALLE?'':S.geb),h='';
+  gruppen.forEach(function(g){
+    g.list.sort(function(a,b){return (a.nr||a.code)<(b.nr||b.code)?-1:1});
+    h+='<div class="panel"><div class="row" style="justify-content:space-between"><h2>'+esc(g.geb)+(g.raum?' · Raum '+esc(g.raum):'')+' <span class="sub mono">'+g.list.length+'</span></h2><button class="small" data-pl="'+esc(g.geb+(g.raum?' // '+g.raum:''))+'">Liste mit Barcode</button></div><div class="tw"><table><tbody>';
+    g.list.slice(0,200).forEach(function(s){var it=s.nr?D.items.get(s.nr):null;h+='<tr><td class="num">'+esc(s.nr||s.code)+'</td><td>'+(it?esc(it.art)+'<div class="sub">'+esc(it.bez)+'</div>':pill('bad','Nicht in der Liste'))+'</td><td class="num">'+esc(it?it.bereich:'')+'</td></tr>'});
+    h+='</tbody></table></div>'+(g.list.length>200?'<p class="sub">Die ersten 200 von '+g.list.length+'.</p>':'')+'</div>';
+  });
+  $('#plBox').hidden=!gruppen.length;
+  $('#btnPlDruck').textContent=S.geb===ALLE?'Listen für alle Gebäude drucken':'Listen für dieses Gebäude drucken';
+  $('#orte').innerHTML=h||'<div class="panel"><div class="empty">Noch keine Scans'+(S.geb&&S.geb!==ALLE?' in diesem Gebäude':'')+'.</div></div>';
+}
+function renderListe(){
+  if(S.tab!=='liste')return;
+  var B=Object.keys(D.listen).sort(),h='';
+  if(B.length){
+    h+='<div class="tw karten"><table><thead><tr><th>Inventarbereich</th><th>Positionen</th><th>Gebäude</th><th>Stand</th><th>Datei</th><th></th></tr></thead><tbody>';
+    B.forEach(function(b){var l=D.listen[b];h+='<tr><td class="num"><b>'+esc(b||'ohne Bereich')+'</b></td><td class="num r">'+(l.anzahl||0).toLocaleString('de-DE')+'</td><td>'+esc((l.gebaeude||[]).join(', '))+'</td><td class="num">'+esc(l.stand||'')+'</td><td class="sub">'+esc(l.datei||'')+'</td><td>'+(S.arm==='del:'+b?'<button class="small danger" data-lweg="'+esc(b)+'">Wirklich entfernen?</button>':'<button class="small" data-lweg="'+esc(b)+'">Entfernen</button>')+'</td></tr>'});
+    h+='</tbody></table></div>';
+  }else h='<div class="empty">Noch keine Liste geladen.</div>';
+  $('#listen').innerHTML=h;
+  var i='';
+  if(S.imp.length){
+    var bereit=0;
+    i='<div class="tw karten" style="margin-top:10px"><table><thead><tr><th>Datei</th><th>Inventarbereich</th><th>Positionen</th><th>Gebäude</th><th>Prüfung</th></tr></thead><tbody>';
+    S.imp.forEach(function(f,k){
+      if(f.ok)bereit++;
+      i+='<tr><td>'+esc(f.datei)+'</td><td>'+(f.mitAbschnitt?'<span class="sub">je Abschnitt: '+esc(f.bereiche.join(', '))+'</span>':'<input type="text" data-impb="'+k+'" value="'+esc(f.bereich)+'" aria-label="Inventarbereich für '+esc(f.datei)+'" style="max-width:120px;text-transform:uppercase">')+'</td><td class="num r">'+f.items.length.toLocaleString('de-DE')+'</td><td class="sub">'+esc(f.gebaeude.slice(0,4).join(', ')+(f.gebaeude.length>4?' … ('+f.gebaeude.length+')':''))+'</td><td>'+(f.ok?pill('ok','in Ordnung'):pill('bad',f.grund))+'</td></tr>';
+    });
+    i+='</tbody></table></div><label class="cb" for="impLeeren"><input type="checkbox" id="impLeeren"'+(S.impLeeren?' checked':'')+'> Bisherige Listen vorher vollständig entfernen</label>'+
+      '<div class="row"><button class="primary" id="btnImp"'+(bereit?'':' disabled')+'>'+bereit+' Liste'+(bereit===1?'':'n')+' übernehmen</button><button id="btnImpX">Verwerfen</button></div>';
+  }
+  $('#impListe').innerHTML=i;
+  var rb=$('#btnReset');rb.textContent=S.arm==='reset'?'Wirklich alle '+D.scans.size+' Scans und '+D.notes.size+' Vermerke löschen?':'Alle Scans und Vermerke löschen';rb.disabled=!D.scans.size&&!D.notes.size;
+}
+
+/* ---------- Liste laden ---------- */
+function impDateien(files){
+  if(!files.length)return;
+  if(!window.XLSX){toast('Die Excel-Unterstützung fehlt.');return}
+  Promise.all(files.map(function(f){
+    return f.arrayBuffer().then(function(buf){
+      var wb=XLSX.read(buf,{type:'array'}),raw=[];
+      wb.SheetNames.forEach(function(n){raw=raw.concat(XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''}))});
+      var M=parseMachRows(raw),schief=machSchief(M.items),dm=/(20\d{2})(\d{2})(\d{2})/.exec(f.name);
+      var gs=new Set(),bs=new Set();M.items.forEach(function(it){gs.add(gebKey(it));bs.add(it.bereich)});
+      var ok=M.items.length>0&&schief<=M.items.length*0.1;
+      return{datei:f.name,items:M.items,bereich:M.bereich,mitAbschnitt:M.mitAbschnitt,bereiche:Array.from(bs).sort(),gebaeude:Array.from(gs).sort(),
+        stand:dm?dm[3]+'.'+dm[2]+'.'+dm[1]:heute(),ok:ok,grund:!M.items.length?'Keine Anlagen erkannt':'Spalten bei '+schief+' Positionen verschoben (keine Original-Excel aus MACH?)'};
+    },function(){return{datei:f.name,items:[],bereiche:[],gebaeude:[],ok:false,grund:'Datei nicht lesbar'}});
+  })).then(function(list){S.imp=S.imp.concat(list);render()});
+}
+function impUebernehmen(){
+  var neu=[],listen=S.impLeeren?{}:JSON.parse(JSON.stringify(D.listen)),ersetzt={};
+  S.imp.forEach(function(f){
+    if(!f.ok)return;
+    var dateiB=(f.bereich||'').trim().toUpperCase();
+    f.items.forEach(function(it){var b=f.mitAbschnitt?it.bereich:dateiB;neu.push(Object.assign({},it,{bereich:b,stand:f.stand}))});
+  });
+  /* je Bereich Listeninfo; Bereiche der neuen Dateien werden vollständig ersetzt */
+  var perB={};
+  neu.forEach(function(it){var b=it.bereich;ersetzt[b]=1;if(!perB[b])perB[b]={anzahl:0,gebaeude:new Set(),stand:it.stand,datei:''};perB[b].anzahl++;perB[b].gebaeude.add(gebKey(it))});
+  S.imp.forEach(function(f){if(!f.ok)return;(f.mitAbschnitt?f.bereiche:[(f.bereich||'').trim().toUpperCase()]).forEach(function(b){if(perB[b])perB[b].datei=f.datei})});
+  Object.keys(perB).forEach(function(b){listen[b]={anzahl:perB[b].anzahl,gebaeude:Array.from(perB[b].gebaeude).sort(),stand:perB[b].stand,datei:perB[b].datei,geladen:Date.now()}});
+  var loeschen=[];
+  D.items.forEach(function(it,nr){if(S.impLeeren||ersetzt[it.bereich])loeschen.push(nr)});
+  /* eine Nummer kann beim Wechsel des Bereichs in einer anderen Liste stehen: die neue Liste gewinnt */
+  loeschen.forEach(function(nr){D.items.delete(nr)});
+  neu.forEach(function(it){D.items.set(it.nr,it)});
+  /* Zählung der Positionen je Liste neu, falls Nummern zwischen Bereichen gewandert sind */
+  Object.keys(listen).forEach(function(b){listen[b].anzahl=0});
+  D.items.forEach(function(it){if(listen[it.bereich])listen[it.bereich].anzahl++});
+  Object.keys(listen).forEach(function(b){if(!listen[b].anzahl)delete listen[b]});
+  D.listen=listen;index();relink();
+  var anz=neu.length;S.imp=[];S.impLeeren=false;
+  speichere(DB.itemsErsetzen(loeschen,neu,listen)).then(function(){toast(anz.toLocaleString('de-DE')+' Positionen übernommen.')});
+  render();
+}
+/* Scans neu mit der Liste verknüpfen (z. B. nach dem Laden einer Gesamtliste) */
+function relink(){
+  var aend=[];
+  D.scans.forEach(function(s){var it=lookup(s.code),nr=it?it.nr:null;if(nr!==s.nr){s.nr=nr;if(it)s.code=it.nr;aend.push(s)}});
+  aend.forEach(function(s){DB.put('scans',s)});
+}
+function listeEntfernen(b){
+  var loeschen=[];D.items.forEach(function(it,nr){if(it.bereich===b)loeschen.push(nr)});
+  loeschen.forEach(function(nr){D.items.delete(nr)});delete D.listen[b];index();relink();
+  speichere(DB.itemsErsetzen(loeschen,[],D.listen));toast('Liste '+(b||'ohne Bereich')+' entfernt.');render();
+}
+
+/* ---------- Dateien ausgeben ---------- */
+function saveFile(name,data,mime){
+  try{
+    var datei=new File([data],name,{type:mime});
+    if(TOUCH&&navigator.canShare&&navigator.canShare({files:[datei]}))
+      return navigator.share({files:[datei],title:name}).catch(function(e){throw (e&&e.name==='AbortError')?{code:'declined'}:e});
+  }catch(e){}
+  return new Promise(function(ok){
+    var url=URL.createObjectURL(new Blob([data],{type:mime})),a=document.createElement('a');
+    a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url)},4000);ok();
+  });
+}
+var XMIME='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+function exportBlaetter(alle){
+  var merkGeb=S.geb,merkBer=S.ber;
+  if(alle){S.geb=ALLE}
+  var C=compute(),Z=zeilen(C);
+  S.geb=merkGeb;S.ber=merkBer;
+  var FL=FIELDS.map(function(f){return f[1]});
+  var kopf=['Status','Anlagennummer','Inventarbereich','Campus','Gebäude laut MACH','Gefunden in Gebäude','Raum','Erfasst am','Erfassung'].concat(FL,['Vermerk']);
+  var ab=[kopf],fehlt=[['Anlagennummer','Inventarbereich','Campus','Gebäude laut MACH'].concat(FL)];
+  Z.forEach(function(z){
+    var it=z.it,s=z.s;
+    ab.push([z.st.t,z.nr,it?it.bereich:'',it?it.campus:'',it?it.geb:'',s?s.geb:'',s?s.raum:'',s?zeit(s.ts):'',s?(s.manuell?'von Hand':'Scan'):''].concat(FIELDS.map(function(f){var n=D.notes.get(z.key),e=n&&n.felder&&n.felder[f[0]];return e||(it?it[f[0]]||'':'')}),[vermerkText(z.key)]));
+    if(z.f==='fehlt')fehlt.push([it.nr,it.bereich,it.campus,it.geb].concat(FIELDS.map(function(f){return it[f[0]]||''})));
+  });
+  /* Änderungen für MACH: was die Anlagenbuchhaltung nachtragen muss */
+  var aend=[['Art','Anlagennummer','Inventarbereich','Anlagenart','Langbezeichnung','Bisher (MACH)','Neu / festgestellt','Begründung / Bemerkung','Festgestellt am']];
+  Z.forEach(function(z){
+    var it=z.it,s=z.s,n=D.notes.get(z.key);
+    if(it&&s&&s.geb!==gebKey(it))aend.push(['Gebäude abweichend',it.nr,it.bereich,it.art,it.bez,gebKey(it),s.geb+(s.raum?' · '+s.raum:''),n&&n.bemerkung||'',zeit(s.ts)]);
+    if(it&&n&&n.umInv)aend.push(['Uminventarisierung',it.nr,it.bereich,it.art,it.bez,it.bereich,n.umInv.nach,n.umInv.bem||'',zeit(n.umInv.ts)]);
+    if(!it&&s)aend.push(['Nicht in der Liste (Zugang prüfen)',z.nr,'','','','',s.geb+(s.raum?' · '+s.raum:''),n&&n.bemerkung||'',zeit(s.ts)]);
+    if(it&&n&&n.felder)Object.keys(n.felder).forEach(function(k){aend.push(['Angabe ergänzt: '+(FLABEL[k]||k),it.nr,it.bereich,it.art,it.bez,it[k]||'',n.felder[k],n.bemerkung||'',zeit(n.ts)])});
+  });
+  var umf=alle?'Alle Gebäude':(C.gebAlle?'Alle Gebäude':S.geb);
+  var zus=[['Prüfumfang',umf+(S.ber?' · Inventarbereich '+S.ber:' · alle Inventarbereiche')],['Erstellt am',zeit(Date.now())],['Listen',Object.keys(D.listen).sort().map(function(b){return b+' ('+D.listen[b].stand+')'}).join(', ')],[],
+    ['Positionen laut Liste',C.soll.length],['Vorhanden',C.da],['Gefunden in anderem Gebäude',C.woanders],['Nicht gefunden',C.fehlt],['Hier gefunden, laut MACH anderes Gebäude',C.extra.filter(function(x){return x.f==='gebaeude'}).length],['Anderer Inventarbereich',C.extra.filter(function(x){return x.f==='bereich'}).length],['Nicht in der Liste',C.extra.filter(function(x){return x.f==='unbekannt'}).length]];
+  return{name:'Inventur_'+dateiname(umf)+(S.ber?'_'+dateiname(S.ber):'')+'_'+stempel()+'.xlsx',blaetter:[['Zusammenfassung',zus],['Abgleich',ab],['Nicht gefunden',fehlt],['Änderungen für MACH',aend]]};
+}
+function baueXlsx(E){
+  var wb=XLSX.utils.book_new();
+  E.blaetter.forEach(function(b){XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(b[1]),b[0])});
+  return XLSX.write(wb,{type:'array',bookType:'xlsx'});
+}
+function excel(alle){
+  if(!window.XLSX){toast('Die Excel-Unterstützung fehlt.');return}
+  var E=exportBlaetter(alle);
+  saveFile(E.name,baueXlsx(E),XMIME).then(function(){toast('Excel-Datei gespeichert.')},function(e){if(!e||e.code!=='declined')toast('Die Excel-Datei konnte nicht gespeichert werden.')});
+}
+/* Automatische Excel-Sicherung (Chrome und Edge am PC): einmal Datei wählen, danach nach jeder Änderung schreiben */
+var bak={h:null,alt:null,t:null,ts:0,err:'',busy:false,again:false};
+function renderBak(){
+  var can=!!window.XLSX&&typeof window.showSaveFilePicker==='function'&&!TOUCH;
+  $('#bakRow').hidden=!can;if(!can)return;
+  $('#btnBak').textContent=bak.h?'Andere Datei wählen':bak.alt?'Sicherung in '+bak.alt.name+' fortsetzen':'Automatische Excel-Sicherung einschalten';
+  var el=$('#bakInfo');
+  if(!bak.h&&bak.alt)el.innerHTML=pill('warn','pausiert')+' Nach dem Neuladen muss der Schreibzugriff einmal bestätigt werden.';
+  else if(!bak.h)el.textContent='Schreibt das Ergebnis (alle Gebäude) nach jeder Änderung in eine Excel-Datei Ihrer Wahl.';
+  else if(bak.err)el.innerHTML=pill('bad','Nicht gesichert')+' '+esc(bak.err);
+  else el.innerHTML=pill('ok','aktiv')+' '+esc(bak.h.name)+(bak.ts?' · zuletzt '+esc(new Date(bak.ts).toLocaleTimeString('de-DE')):'');
+}
+function writeBak(){
+  if(!bak.h)return Promise.resolve();
+  if(bak.busy){bak.again=true;return Promise.resolve()}
+  bak.busy=true;
+  return bak.h.createWritable().then(function(w){return w.write(baueXlsx(exportBlaetter(true))).then(function(){return w.close()})}).then(function(){bak.ts=Date.now();bak.err=''},function(){
+    bak.err='Die Datei '+bak.h.name+' konnte nicht geschrieben werden. Ist sie in Excel geöffnet? Bitte schließen; beim nächsten Scan wird erneut gesichert.';
+  }).then(function(){bak.busy=false;renderBak();if(bak.again){bak.again=false;return writeBak()}});
+}
+function planBak(){if(!bak.h)return;clearTimeout(bak.t);bak.t=setTimeout(writeBak,1200)}
+$('#btnBak').addEventListener('click',function(){
+  if(!bak.h&&bak.alt&&bak.alt.requestPermission){
+    bak.alt.requestPermission({mode:'readwrite'}).then(function(p){if(p!=='granted')return pick();bak.h=bak.alt;bak.alt=null;return writeBak().then(render)},pick);return;
+  }
+  pick();
+  function pick(){
+    return window.showSaveFilePicker({suggestedName:'Inventur_Sicherung.xlsx',types:[{description:'Excel-Arbeitsmappe',accept:{'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':['.xlsx']}}]}).then(function(h){
+      bak.h=h;bak.alt=null;bak.err='';DB.setMeta('bak',h).catch(function(){});return writeBak();
+    },function(e){if(!e||e.name!=='AbortError')toast('Die automatische Sicherung konnte nicht eingeschaltet werden.')}).then(render);
+  }
+});
+
+/* ---------- Ortslisten mit Barcode ---------- */
+function barcode(text){
+  try{
+    var svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    window.JsBarcode(svg,text,{format:'CODE128',width:2,height:50,displayValue:false,margin:0,marginLeft:20,marginRight:20});
+    var w=parseFloat(svg.getAttribute('width')),h=parseFloat(svg.getAttribute('height'));
+    if(!(w>0&&h>0))return '';
+    svg.setAttribute('viewBox','0 0 '+w+' '+h);svg.setAttribute('preserveAspectRatio','none');svg.removeAttribute('style');
+    svg.setAttribute('width',(w/2*0.33).toFixed(1)+'mm');svg.setAttribute('height','11mm');
+    return svg.outerHTML;
+  }catch(e){return ''}
+}
+var PLCSS='.pl{font:10.5pt/1.3 Arial,Helvetica,sans-serif;color:#000;background:#fff}.pl section{page-break-after:always;break-after:page;padding:0 0 6mm}.pl section:last-child{page-break-after:auto;break-after:auto}'+
+  '.pl .kopf{border-bottom:1.5pt solid #000;padding-bottom:3mm;margin-bottom:3mm}.pl h1{font:bold 18pt/1.15 Arial,Helvetica,sans-serif;margin:0 0 1mm}.pl .meta{font-size:9.5pt}'+
+  '.pl .ob{margin-top:3mm;font-size:8.5pt}.pl .ob svg{display:block;margin:0 0 1mm}.pl table{border-collapse:collapse;width:100%}.pl th{font-size:8.5pt;text-align:left;border-bottom:1pt solid #000;padding:1.5mm 2mm;color:#000;background:none}'+
+  '.pl td{border-bottom:.5pt solid #999;padding:3.5mm 2mm;vertical-align:middle;color:#000}.pl tr{page-break-inside:avoid;break-inside:avoid}.pl .nr{font:bold 12pt/1.2 "Courier New",monospace;white-space:nowrap}.pl .kl{font-size:8.5pt;color:#333}'+
+  '.pl .box{display:inline-block;width:5mm;height:5mm;border:1pt solid #000}.pl .fuss{margin-top:8mm;font-size:9.5pt}@page{size:A4;margin:12mm}';
+function plHtml(nur){
+  var gruppen=orteGruppen(S.geb===ALLE?'':S.geb).filter(function(g){return !nur||(g.geb+(g.raum?' // '+g.raum:''))===nur}),h='';
+  gruppen.forEach(function(g){
+    var list=g.list.slice().sort(function(a,b){return (a.nr||a.code)<(b.nr||b.code)?-1:1});
+    var ort='ORT '+ascii(g.geb)+(g.raum?' // '+ascii(g.raum):'');
+    h+='<section><div class="kopf"><h1>'+esc(g.geb)+(g.raum?' · Raum '+esc(g.raum):'')+'</h1><div class="meta">'+list.length+' Anlagen · Stand '+esc(heute())+'</div><div class="ob">'+barcode(ort)+'Zuerst scannen: stellt diesen Ort ein</div></div>'+
+      '<table><thead><tr><th>Barcode</th><th>Anlagennr.</th><th>Gegenstand</th><th>Bereich</th><th>Da</th></tr></thead><tbody>';
+    list.forEach(function(s){
+      var it=s.nr?D.items.get(s.nr):null,bc=barcode(s.nr||s.code);
+      h+='<tr><td>'+(bc||'<span class="kl">kein Barcode möglich</span>')+'</td><td class="nr">'+esc(s.nr||s.code)+'</td><td>'+(it?esc(it.art)+'<div class="kl">'+esc(it.bez)+'</div>':'<span class="kl">nicht in der Liste</span>')+'</td><td class="kl">'+esc(it?it.bereich:'')+'</td><td><span class="box"></span></td></tr>';
+    });
+    h+='</tbody></table><div class="fuss">Vor dem Scannen prüfen, ob jedes Stück noch vorhanden ist, und abhaken. Geprüft am ____________ von ________________________</div></section>';
+  });
+  return{n:gruppen.length,html:'<div class="pl">'+h+'</div>'};
+}
+function plDrucken(nur){
+  var P=plHtml(nur);if(!P.n){toast('Es sind noch keine Scans vorhanden.');return}
+  $('#printArea').innerHTML='<style>'+PLCSS+'</style>'+P.html;document.body.classList.add('printing');
+  var fertig=function(){document.body.classList.remove('printing');$('#printArea').innerHTML='';window.removeEventListener('afterprint',fertig)};
+  window.addEventListener('afterprint',fertig);setTimeout(function(){window.print()},50);
+}
+function plDatei(){
+  var P=plHtml('');if(!P.n){toast('Es sind noch keine Scans vorhanden.');return}
+  var doc='<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>Ortslisten</title><style>body{margin:0;padding:12mm}@media print{body{padding:0}}'+PLCSS+'</style></head><body>'+P.html+'</body></html>';
+  saveFile('Ortslisten_'+dateiname(S.geb===ALLE?'alle':S.geb)+'_'+stempel()+'.html',doc,'text/html').then(function(){toast('Gespeichert. Datei öffnen und drucken.')},function(e){if(!e||e.code!=='declined')toast('Konnte nicht gespeichert werden.')});
+}
+
+/* ---------- Datensicherung ---------- */
+function sicherungSpeichern(){
+  var d={typ:'inventur-abgleich',version:3,erstellt:new Date().toISOString(),listen:D.listen,items:Array.from(D.items.values()),scans:Array.from(D.scans.values()),notes:Array.from(D.notes.values())};
+  saveFile('Inventur_Datensicherung_'+stempel()+'.json',JSON.stringify(d),'application/json').then(function(){toast('Datensicherung gespeichert.')},function(e){if(!e||e.code!=='declined')toast('Die Datensicherung konnte nicht gespeichert werden.')});
+}
+/* ältere Fassungen (Version 1 und 2) in das neue Format bringen */
+function ausAlt(liste,scans,erg){
+  var b=(liste&&liste.name||'').trim().toUpperCase(),stand=liste&&liste.stand||'';
+  var items=(liste&&liste.items||[]).map(function(it){return{nr:it.nr,bereich:b,art:it.art||'',kont:it.kont||'',partner:it.partner||'',bez:it.bez||it.info||'',campus:it.campus||'',geb:it.geb||'',herst:it.herst||'',datum:it.datum||'',serien:it.serien||'',baujahr:it.baujahr||'',standort:it.standort||it.roh||'',ahk:it.ahk||'',stand:stand}});
+  var map=new Map(items.map(function(i){return[i.nr,i]})),gs=new Set(items.map(gebKey)),einzig=gs.size===1?Array.from(gs)[0]:OHNE;
+  var alt=new Map();items.forEach(function(i){alt.set(norm(i.nr),i)});
+  var sc=(scans||[]).filter(function(e){return e&&e[1]&&typeof e[1].code==='string'}).map(function(e){
+    var s=e[1],it=alt.get(norm(s.code))||null;
+    if(!it){var d=digits(s.code);items.forEach(function(i){if(!it&&digits(i.nr)===d)it=i})}
+    return{key:scanKey(it?it.nr:s.code),code:it?it.nr:s.code,nr:it?it.nr:null,geb:it?gebKey(it):einzig,raum:s.raum||'',ts:s.ts||Date.now(),manuell:!!s.manuell};
+  });
+  var notes=(erg||[]).filter(function(e){return e&&e[1]}).map(function(e){var f=Object.assign({},e[1].felder||{}),bem=f.notiz||'';delete f.notiz;delete f.details;return{key:e[0],felder:f,bemerkung:bem,ts:e[1].ts||Date.now()}});
+  var listen={};if(items.length)listen[b]={anzahl:items.length,gebaeude:Array.from(gs).sort(),stand:stand,datei:'aus Vorversion',geladen:Date.now()};
+  void map;
+  return{items:items,scans:sc,notes:notes,listen:listen};
+}
+function sicherungLaden(f){
+  f.text().then(function(t){
+    var d=JSON.parse(t),neu;
+    if(!d||d.typ!=='inventur-abgleich')throw new Error('format');
+    if(d.version===3)neu={items:d.items||[],scans:d.scans||[],notes:d.notes||[],listen:d.listen||{}};
+    else if(d.liste&&Array.isArray(d.liste.items))neu=ausAlt(d.liste,d.scans,d.ergaenzungen);
+    else throw new Error('format');
+    return DB.allesErsetzen(neu).then(function(){uebernehmen(neu);toast('Datensicherung geladen: '+neu.items.length+' Positionen, '+neu.scans.length+' Scans.')});
+  }).catch(function(){toast('Diese Datei ist keine gültige Datensicherung.')});
+}
+function uebernehmen(d){
+  D.items=new Map((d.items||[]).map(function(i){return[i.nr,i]}));D.scans=new Map((d.scans||[]).map(function(s){return[s.key,s]}));
+  D.notes=new Map((d.notes||[]).map(function(n){return[n.key,n]}));D.listen=d.listen||{};
+  S.sel=null;S.form=null;S.last=null;index();render();
+}
+
+/* ---------- Ereignisse ---------- */
+function showTab(){
+  var h=(location.hash||'').replace('#','');
+  S.tab=['scannen','abgleich','orte','liste'].indexOf(h)>=0?h:'scannen';LS.set('v3.tab',S.tab);
+  S.arm='';S.redraw=true;render();window.scrollTo(0,0);
+  if(S.tab==='scannen'&&S.geb&&S.geb!==ALLE&&!TOUCH)$('#scan').focus();
+}
+window.addEventListener('hashchange',showTab);
+$('#scanForm').addEventListener('submit',function(e){e.preventDefault();scanAbsenden()});
+$('#scan').addEventListener('input',function(){if(!S.auto)return;clearTimeout(autoT);autoT=setTimeout(function(){if($('#scan').value.trim().length>=5)scanAbsenden()},300)});
+$('#selGeb').addEventListener('change',function(e){setGeb(e.target.value);if(S.tab==='scannen'&&!TOUCH)$('#scan').focus()});
+$('#camGeb').addEventListener('change',function(e){setGeb(e.target.value)});
+$('#selBer').addEventListener('change',function(e){S.ber=e.target.value;LS.set('v3.ber',S.ber);S.limit=300;render()});
+$('#raum').addEventListener('change',function(e){setRaum(e.target.value)});
+$('#raum').addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();setRaum(e.target.value);if(TOUCH)e.target.blur();else $('#scan').focus()}});
+$('#optTon').addEventListener('change',function(e){S.ton=e.target.checked;LS.set('v3.ton',S.ton)});
+$('#optAuto').addEventListener('change',function(e){S.auto=e.target.checked;LS.set('v3.auto',S.auto)});
+$('#suche').addEventListener('input',function(e){S.q=e.target.value;S.limit=300;render()});
+$('#btnXlsx').addEventListener('click',function(){excel(false)});
+$('#btnXlsxAlle').addEventListener('click',function(){excel(true)});
+$('#btnPlDruck').addEventListener('click',function(){if(!window.JsBarcode){toast('Die Barcode-Unterstützung fehlt.');return}plDrucken('')});
+$('#btnPlDatei').addEventListener('click',function(){if(!window.JsBarcode){toast('Die Barcode-Unterstützung fehlt.');return}plDatei()});
+$('#datei').addEventListener('change',function(e){impDateien(Array.prototype.slice.call(e.target.files||[]));e.target.value=''});
+$('#btnSich').addEventListener('click',sicherungSpeichern);
+$('#sichDatei').addEventListener('change',function(e){var f=e.target.files&&e.target.files[0];if(f)sicherungLaden(f);e.target.value=''});
+$('#btnReset').addEventListener('click',function(){
+  if(S.arm!=='reset'){S.arm='reset';render();return}
+  S.arm='';D.scans=new Map();D.notes=new Map();S.sel=null;S.last=null;
+  speichere(Promise.all([DB.leeren('scans'),DB.leeren('notes')]));toast('Alle Scans und Vermerke gelöscht.');render();
+});
+document.addEventListener('click',function(e){
+  var t=e.target.closest('button');if(!t)return;var d=t.dataset;
+  if(d.sel){S.sel={key:d.sel,nr:d.nr};S.form=null;S.redraw=true;render();var hs=S.tab==='abgleich'?$('#abDetail'):$('#detail');if(hs&&hs.scrollIntoView)hs.scrollIntoView({block:'nearest'})}
+  else if(d.form!==undefined){S.form=d.form?{typ:d.form}:null;S.redraw=true;render();var fi=document.querySelector('form[data-cf] input,form[data-cf] select,form[data-cf] textarea');if(fi&&d.form&&!TOUCH)fi.focus()}
+  else if(d.del){scanLoeschen(d.del);S.redraw=true;render()}
+  else if(d.mark){addScan(d.mark,true)}
+  else if(d.filter){S.filter=d.filter;S.limit=300;render()}
+  else if(d.mehr){S.limit+=500;render()}
+  else if(d.pl){if(!window.JsBarcode){toast('Die Barcode-Unterstützung fehlt.');return}plDrucken(d.pl)}
+  else if(d.umweg){var n=Object.assign({},D.notes.get(S.sel.key)||{});delete n.umInv;noteSetzen(S.sel.key,n);S.form=null;S.redraw=true;toast('Vormerkung entfernt.');render()}
+  else if(d.lweg!==undefined){if(S.arm!=='del:'+d.lweg){S.arm='del:'+d.lweg;render();return}S.arm='';listeEntfernen(d.lweg)}
+  else if(t.id==='btnImp')impUebernehmen();
+  else if(t.id==='btnImpX'){S.imp=[];render()}
+});
+document.addEventListener('change',function(e){
+  var t=e.target;
+  if(t.dataset&&t.dataset.impb!==undefined){S.imp[+t.dataset.impb].bereich=t.value.trim().toUpperCase()}
+  else if(t.id==='impLeeren')S.impLeeren=t.checked;
+});
+document.addEventListener('submit',function(e){
+  var f=e.target;if(!f.matches||!f.matches('form[data-cf]'))return;
+  e.preventDefault();
+  var key=S.sel.key,n=Object.assign({},D.notes.get(key)||{});
+  if(f.dataset.cf==='ort'){
+    var sc=D.scans.get(key);if(!sc)return;
+    var g=$('#cfGeb').value,r=$('#cfRaum').value.trim().toUpperCase();
+    scanSetzen(Object.assign({},sc,{geb:g,raum:r}));toast(S.sel.nr+' steht jetzt in '+g+(r?' · '+r:'')+'.');
+  }else if(f.dataset.cf==='um'){
+    var nach=$('#cfNach').value.trim().toUpperCase(),bem=$('#cfUmBem').value.trim();
+    if(!/^[A-Z0-9][A-Z0-9_-]{1,11}$/.test(nach)){toast('Bitte den neuen Inventarbereich angeben, z. B. V431.');return}
+    if(bem.length<3){toast('Bitte eine Begründung eintragen, damit die Änderung nachvollziehbar ist.');$('#cfUmBem').focus();return}
+    n.umInv={nach:nach,bem:bem,ts:Date.now()};noteSetzen(key,n);toast('Uminventarisierung nach '+nach+' vorgemerkt.');
+  }else if(f.dataset.cf==='notiz'){
+    var felder={};Array.prototype.forEach.call(f.querySelectorAll('input[name]'),function(i){var v=i.value.trim();if(v)felder[i.name]=v});
+    n.felder=felder;n.bemerkung=$('#cfBem').value.trim();n.ts=Date.now();noteSetzen(key,n);toast('Gespeichert.');
+  }
+  S.form=null;S.redraw=true;render();
+  if(S.tab==='scannen'&&!TOUCH)$('#scan').focus();
+});
+
+/* ---------- Start ---------- */
+$('#optTon').checked=S.ton;$('#optAuto').checked=S.auto;$('#raum').value=S.raum;
+DB.oeffnen().then(function(ok){
+  if(!ok)return{items:[],scans:[],notes:[],listen:{}};
+  return Promise.all([DB.alle('items'),DB.alle('scans'),DB.alle('notes'),DB.meta('listen'),DB.meta('migriert'),DB.meta('bak')]).then(function(r){
+    var d={items:r[0]||[],scans:r[1]||[],notes:r[2]||[],listen:r[3]||{}};
+    if(r[5]&&r[5].name)bak.alt=r[5];
+    /* einmalig: Daten der Vorversion (im Browser-Speicher dieser Adresse) übernehmen */
+    var altL=LS.get('inv.list',null);
+    if(!r[4]&&!d.items.length&&!d.scans.length&&altL&&Array.isArray(altL.items)&&altL.items.length){
+      var neu=ausAlt(altL,LS.get('inv.scans',[]),LS.get('inv.supp',[]));
+      return DB.allesErsetzen(neu).then(function(){return DB.setMeta('migriert',Date.now())}).then(function(){setTimeout(function(){toast('Daten der Vorversion übernommen: '+neu.items.length+' Positionen, '+neu.scans.length+' Scans.')},300);return neu});
+    }
+    return d;
+  });
+}).then(function(d){
+  S.bereit=true;uebernehmen(d);
+  location.hash=location.hash||('#'+(LS.get('v3.tab','scannen')||'scannen'));showTab();
+},function(e){S.bereit=true;S.err='Die Daten konnten nicht geladen werden ('+(e&&e.message||'unbekannt')+').';render()});
+
+/* ---------- Kamera ---------- */
+var ZXING_URL="static/zxing.min.js?v=dcda6eab26";
+var zxLaden=null;
+function ladeZxing(){
+  if(window.ZXing)return Promise.resolve();
+  if(!ZXING_URL)return Promise.reject(new Error('Die Lesebibliothek fehlt in dieser Fassung.'));
+  if(!zxLaden)zxLaden=new Promise(function(ok,no){
+    var sc=document.createElement('script');sc.src=ZXING_URL;
+    sc.onload=function(){window.ZXing?ok():no(new Error('Die Lesebibliothek ist beschädigt.'))};
+    sc.onerror=function(){zxLaden=null;no(new Error('Die Lesebibliothek konnte nicht geladen werden.'))};
+    document.head.appendChild(sc);
+  });
+  return zxLaden;
+}
+var CAM={stream:null,track:null,det:null,zx:null,run:false,busy:false,last:'',lastT:0,pause:0,torch:false,canvas:null,n:0};
+function camHinweis(t,k){$('#camMsg').innerHTML=t?'<div class="note'+(k?' '+k:'')+'">'+esc(t)+'</div>':''}
+function camOeffnen(){
+  if(!D.items.size){toast('Bitte zuerst im Reiter „Liste & Daten“ eine Inventarliste laden.');return}
+  $('#cam').hidden=false;document.body.classList.add('cam-offen');CAM.n=0;
+  try{history.pushState({cam:1},'')}catch(e){}
+  try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.resume)ac.resume()}catch(e){}
+  camAnzeige();
+  if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    camHinweis('Die Kamera ist nur verfügbar, wenn die App über ihre https-Adresse geöffnet wurde.','bad');return;
+  }
+  camHinweis('Kamera wird gestartet …');
+  navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}}).then(function(st){
+    if($('#cam').hidden){st.getTracks().forEach(function(t){t.stop()});return}
+    CAM.stream=st;CAM.track=st.getVideoTracks()[0];
+    var v=$('#camVideo');v.muted=true;v.setAttribute('playsinline','');v.srcObject=st;
+    return v.play().then(camDetektor).then(function(){
+      if(!CAM.stream)return;
+      camHinweis('');
+      var caps=CAM.track&&CAM.track.getCapabilities?CAM.track.getCapabilities():{};
+      $('#camLicht').hidden=!caps.torch;
+      CAM.run=true;camSchleife();
+    });
+  }).catch(function(e){
+    var n=e&&e.name;
+    camHinweis(n==='NotAllowedError'?'Der Zugriff auf die Kamera wurde nicht erlaubt. Bitte in den Einstellungen die Kamera für diese App freigeben.':
+      n==='NotFoundError'||n==='OverconstrainedError'?'Auf diesem Gerät wurde keine passende Kamera gefunden.':
+      n==='NotReadableError'?'Die Kamera wird gerade von einer anderen App benutzt. Bitte diese schließen.':
+      (e&&e.message)||'Die Kamera konnte nicht gestartet werden.','bad');
+  });
+}
+function camDetektor(){
+  if(CAM.det||CAM.zx)return Promise.resolve();
+  var zx=function(){return ladeZxing().then(function(){
+    var Z=window.ZXing,h=new Map();
+    h.set(Z.DecodeHintType.POSSIBLE_FORMATS,[Z.BarcodeFormat.CODE_128,Z.BarcodeFormat.CODE_39,Z.BarcodeFormat.EAN_13,Z.BarcodeFormat.ITF]);
+    h.set(Z.DecodeHintType.TRY_HARDER,true);
+    var r=new Z.MultiFormatReader();r.setHints(h);CAM.zx={Z:Z,r:r,h:h};CAM.canvas=document.createElement('canvas');
+  })};
+  /* eingebaute Erkennung des Browsers (Android, macOS), sonst die mitgelieferte Bibliothek */
+  if('BarcodeDetector' in window&&window.BarcodeDetector.getSupportedFormats){
+    return window.BarcodeDetector.getSupportedFormats().then(function(f){
+      var w=['code_128','code_39','ean_13','itf'].filter(function(x){return f.indexOf(x)>=0});
+      if(w.indexOf('code_128')<0)return zx();
+      CAM.det=new window.BarcodeDetector({formats:w});
+    },zx);
+  }
+  return zx();
+}
+function camLesen(){
+  var v=$('#camVideo');
+  if(!v.videoWidth)return Promise.resolve(null);
+  if(CAM.det)return CAM.det.detect(v).then(function(c){return c&&c.length?c[0].rawValue:null});
+  /* nur den Streifen um den Zielrahmen auswerten: schneller und weniger Fehlerkennungen */
+  var vw=v.videoWidth,vh=v.videoHeight,sw=vw*0.92,sh=vh*0.46,sc=Math.min(1,1280/sw),c=CAM.canvas;
+  c.width=Math.round(sw*sc);c.height=Math.round(sh*sc);
+  var g=c.getContext('2d',{willReadFrequently:true});g.drawImage(v,(vw-sw)/2,(vh-sh)/2,sw,sh,0,0,c.width,c.height);
+  var Z=CAM.zx.Z;
+  try{return Promise.resolve(CAM.zx.r.decode(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(c))),CAM.zx.h).getText())}
+  catch(e){return Promise.resolve(null)}
+}
+function camSchleife(){
+  if(!CAM.run)return;
+  var jetzt=Date.now();
+  if(CAM.busy||jetzt<CAM.pause||document.hidden){setTimeout(camSchleife,120);return}
+  CAM.busy=true;
+  camLesen().then(function(text){
+    CAM.busy=false;
+    text=text==null?'':String(text).trim();
+    if(text){
+      /* derselbe Barcode im Bild wird nur einmal gezählt; ein anderer sofort */
+      if(text===CAM.last&&jetzt-CAM.lastT<4000)CAM.lastT=jetzt;
+      else{CAM.last=text;CAM.lastT=jetzt;CAM.pause=jetzt+1100;camTreffer(text)}
+    }
+    setTimeout(camSchleife,CAM.det?160:90);
+  },function(){CAM.busy=false;setTimeout(camSchleife,400)});
+}
+function camTreffer(text){
+  try{if(navigator.vibrate)navigator.vibrate(50)}catch(e){}
+  $('#cam').classList.add('blitz');setTimeout(function(){$('#cam').classList.remove('blitz')},180);
+  S.neu=false;
+  addScan(text,false,true);
+  if(S.neu)CAM.n++;
+  if(S.last&&S.last.k==='bad')try{if(navigator.vibrate)navigator.vibrate([90,70,90])}catch(e){}
+  camAnzeige();
+}
+function camAnzeige(){
+  if($('#cam').hidden)return;
+  var hier=0;D.scans.forEach(function(s){if(s.geb===S.geb)hier++});
+  var ok=S.geb&&S.geb!==ALLE;
+  $('#camZahl').textContent=ok?(hier+' in '+S.geb+' erfasst'+(CAM.n?' · '+CAM.n+' in dieser Sitzung':'')):'Bitte oben ein Gebäude wählen.';
+  $('#camDetails').hidden=!S.sel;
+  var L=S.last;if(!L)return;
+  var e=$('#camErg');
+  e.className='fb '+L.k;e.innerHTML='<span class="t">'+esc(L.t)+'</span><span class="c">'+esc(L.c)+'</span><span class="sub">'+esc(L.d)+'</span>';
+}
+function camSchliessen(zurueck){
+  CAM.run=false;
+  if(CAM.stream)CAM.stream.getTracks().forEach(function(t){t.stop()});
+  CAM.stream=null;CAM.track=null;CAM.torch=false;$('#camLicht').textContent='Licht';
+  var v=$('#camVideo');try{v.pause()}catch(e){}v.srcObject=null;
+  if(!$('#cam').hidden){$('#cam').hidden=true;document.body.classList.remove('cam-offen');if(!zurueck&&history.state&&history.state.cam)history.back();render()}
+}
+$('#btnCam').addEventListener('click',camOeffnen);
+$('#camZu').addEventListener('click',function(){camSchliessen()});
+$('#camDetails').addEventListener('click',function(){camSchliessen();S.redraw=true;render();var d=$('#detail');if(d&&d.scrollIntoView)d.scrollIntoView({block:'start'})});
+$('#camLicht').addEventListener('click',function(){
+  if(!CAM.track)return;CAM.torch=!CAM.torch;
+  CAM.track.applyConstraints({advanced:[{torch:CAM.torch}]}).then(function(){$('#camLicht').textContent=CAM.torch?'Licht aus':'Licht'},function(){CAM.torch=false;toast('Das Licht lässt sich auf diesem Gerät nicht schalten.')});
+});
+/* Zurück-Taste des Handys schließt die Kamera statt die App */
+window.addEventListener('popstate',function(){if(!$('#cam').hidden)camSchliessen(true)});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!$('#cam').hidden)camSchliessen()});
+document.addEventListener('visibilitychange',function(){if(document.hidden&&!$('#cam').hidden)camSchliessen()});
+
+/* ---------- App: Offline-Betrieb, dauerhafter Speicher, Installation ---------- */
+var APP=true;
+if(APP&&'serviceWorker' in navigator&&window.isSecureContext&&/^https?:$/.test(location.protocol))window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persisted().then(function(p){if(!p)return navigator.storage.persist()}).catch(function(){})}catch(e){}
+var installEvt=null;
+window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();installEvt=e;$('#btnInstall').hidden=false});
+window.addEventListener('appinstalled',function(){installEvt=null;$('#btnInstall').hidden=true;toast('Die App ist installiert.')});
+$('#btnInstall').addEventListener('click',function(){if(!installEvt)return;installEvt.prompt();installEvt.userChoice.then(function(){installEvt=null;$('#btnInstall').hidden=true},function(){})});
+
+})();
+
+</script>
+</body>
+</html>
